@@ -1535,7 +1535,7 @@ public class BitcoinRPCClient implements Bitcoin {
      */
     public long getTransferFee(int transactionSize) {
         String body = HttpUtil.createGet("https://mempool.space/api/v1/fees/recommended")
-                .setHttpProxy("172.20.6.59", 3128)
+                
                 .execute().body();
         JSONObject jsonObject = JSONObject.parseObject(body);
         long feePerByte = jsonObject.getLong("fastestFee");

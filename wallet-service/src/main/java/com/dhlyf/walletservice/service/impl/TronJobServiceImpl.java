@@ -2,7 +2,6 @@ package com.dhlyf.walletservice.service.impl;
 
 import com.alibaba.fastjson2.JSONObject;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.dhlyf.walletdao.mybatis.orm.Address;
 import com.dhlyf.walletdao.mybatis.orm.Coin;
 import com.dhlyf.walletmodel.common.RedisKey;
@@ -13,14 +12,9 @@ import com.dhlyf.walletservice.service.ChainService;
 import com.dhlyf.walletservice.service.ContractService;
 import com.dhlyf.walletservice.service.TronJobService;
 import com.dhlyf.walletsupport.utils.RedisUtil;
-import jakarta.annotation.PostConstruct;
-import jakarta.annotation.Priority;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.BeansException;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.beans.factory.config.BeanPostProcessor;
-import org.springframework.context.annotation.DependsOn;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.event.ContextRefreshedEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
@@ -28,12 +22,9 @@ import org.springframework.util.CollectionUtils;
 
 import java.util.List;
 
-
 @Service
 @Slf4j
-//@DependsOn({"redisUtil"})
 public class TronJobServiceImpl implements TronJobService {
-
 
     @Autowired
     private KafkaProducer kafkaProducer;
@@ -48,83 +39,104 @@ public class TronJobServiceImpl implements TronJobService {
     @Autowired
     private ChainService chainService;
 
-//    @PostConstruct
+    /** 区块安全确认延迟块数（测试网/本地节点可设为 0，主网建议 12~19） */
+    @Value("${wallet.confirm-blocks:0}")
+    private long confirmBlocks;
+
     @EventListener(ContextRefreshedEvent.class)
     public void init() {
-        initBlock();
+        try {
+            initBlock();
+        } catch (Exception e) {
+            log.warn("初始化最新区块高度暂不可用（等待节点就绪）: {}", e.getMessage());
+        }
         initContract();
         initAddress();
     }
 
-    //初始化块搞
+    //初始化块高
     public void initBlock() {
-        //redis里面取最新块高度
-        Object lastetNumber = RedisUtil.get(redisKey.getRedisLastetNumber());
-        //如果值为空，从区块链上获取最新块高度
-        if (lastetNumber == null) {
-            lastetNumber = chainService.getNowBlockNumber();
-            RedisUtil.set(redisKey.getRedisLastetNumber(), lastetNumber);
+        Object latestNumber = RedisUtil.get(redisKey.getRedisLastetNumber());
+        if (latestNumber == null) {
+            long nowBlock = chainService.getNowBlockNumber();
+            RedisUtil.set(redisKey.getRedisLastetNumber(), nowBlock);
         }
     }
 
-    //初始化地址
+    //增量同步数据库地址到 Redis（兼容大小写，支持运行期新增地址实时生效）
     public void initAddress() {
-        //redis里面取最新地址id
-        Object lastetIdRedis = RedisUtil.get(redisKey.getRedisLastetId());
-        long lastetId = 1;
-        //如果值为空，从数据库里面获取最新地址id
-        if (lastetIdRedis == null) {
-            RedisUtil.set(redisKey.getRedisLastetId(), lastetId);
-        }else{
-            lastetId = Long.valueOf(lastetIdRedis.toString());
+        Object latestIdRedis = RedisUtil.get(redisKey.getRedisLastetId());
+        long latestId = 1L;
+        if (latestIdRedis == null) {
+            RedisUtil.set(redisKey.getRedisLastetId(), latestId);
+        } else {
+            latestId = parseLong(latestIdRedis, 1L);
         }
 
-        List<Address> list = addressService.queryByIdGreaterThanOrEqual(lastetId);
-
+        List<Address> list = addressService.queryByIdGreaterThanOrEqual(latestId);
         if (!CollectionUtils.isEmpty(list)) {
             for (Address address : list) {
-                RedisUtil.set(redisKey.getRedisAddressPrefix() + address.getAddress(), JSONObject.toJSONString(address));
-                RedisUtil.set(redisKey.getRedisLastetId(), address.getId());
+                String addr = address.getAddress();
+                String json = JSONObject.toJSONString(address);
+                RedisUtil.set(redisKey.getRedisAddressPrefix() + addr, json);
+                RedisUtil.set(redisKey.getRedisAddressPrefix() + addr.toLowerCase(), json);
+                RedisUtil.set(redisKey.getRedisAddressPrefix() + addr.toUpperCase(), json);
+                RedisUtil.set(redisKey.getRedisLastetId(), address.getId() + 1);
             }
         }
     }
 
-    //初始化合约
+    //同步合约币种配置到 Redis（兼容大小写）
     public void initContract() {
         LambdaQueryWrapper<Coin> queryWrapper = new LambdaQueryWrapper<>();
         queryWrapper.eq(Coin::getChainType, chainService.getChain());
         List<Coin> list = contractService.list(queryWrapper);
-        if(!CollectionUtils.isEmpty(list)) {
+        if (!CollectionUtils.isEmpty(list)) {
             for (Coin contract : list) {
-                log.info("加载币种 {}  合约 {} ", contract.getCoinName(), contract.getAddress());
-                RedisUtil.set(redisKey.getRedisContractPrefix() + contract.getAddress().toUpperCase(), JSONObject.toJSONString(contract));
+                log.debug("加载币种 {} 合约 {}", contract.getCoinName(), contract.getAddress());
+                String addr = contract.getAddress();
+                String json = JSONObject.toJSONString(contract);
+                RedisUtil.set(redisKey.getRedisContractPrefix() + addr, json);
+                RedisUtil.set(redisKey.getRedisContractPrefix() + addr.toLowerCase(), json);
+                RedisUtil.set(redisKey.getRedisContractPrefix() + addr.toUpperCase(), json);
             }
         }
     }
 
-
     @Override
     public void scanBlock() {
-        long lastetNumber = chainService.getNowBlockNumber();
-        //获取redis里面的最新块高度
-        int redisLastetNumber = (int)RedisUtil.get(redisKey.getRedisLastetNumber());
-        //默认值
-        if (redisLastetNumber == 0) {
-            redisLastetNumber = 0;
+        // 每次扫块前增量同步新增充值地址与币种合约
+        initAddress();
+        initContract();
+
+        long latestNumber = chainService.getNowBlockNumber();
+        Object rawRedisNum = RedisUtil.get(redisKey.getRedisLastetNumber());
+        long redisLatestNumber = parseLong(rawRedisNum, latestNumber);
+        if (rawRedisNum == null) {
+            RedisUtil.set(redisKey.getRedisLastetNumber(), redisLatestNumber);
         }
-        //如果区块链上的最新块高度大于redis里面的最新块高度
-        log.info("区块链上的最新块高度：{}，redis里面的最新块高度：{}", lastetNumber, redisLastetNumber);
-        while (lastetNumber-19 > redisLastetNumber) {
-            //从redis里面取出最新块高度
-            long startNumber = redisLastetNumber + 1;
-            //块信息发送到kafka
-            log.info("发送块高：{}", startNumber);
-            kafkaProducer.sendMessage(topic.getBlockNumber(), startNumber+"");
-            //更新redis里面的最新块高度
-            RedisUtil.set(redisKey.getRedisLastetNumber(), startNumber);
-            redisLastetNumber = (int)RedisUtil.get(redisKey.getRedisLastetNumber());
+
+        log.info("链上最新块高：{}，已扫块高：{}，确认延迟配置：{}", latestNumber, redisLatestNumber, confirmBlocks);
+        while (latestNumber - confirmBlocks > redisLatestNumber) {
+            long nextBlock = redisLatestNumber + 1;
+            log.info("投递待扫块高到 Kafka：{}", nextBlock);
+            kafkaProducer.sendMessage(topic.getBlockNumber(), String.valueOf(nextBlock));
+            RedisUtil.set(redisKey.getRedisLastetNumber(), nextBlock);
+            redisLatestNumber = nextBlock;
         }
     }
 
-
+    private static long parseLong(Object obj, long defaultVal) {
+        if (obj == null) {
+            return defaultVal;
+        }
+        if (obj instanceof Number num) {
+            return num.longValue();
+        }
+        try {
+            return Long.parseLong(obj.toString());
+        } catch (NumberFormatException e) {
+            return defaultVal;
+        }
+    }
 }

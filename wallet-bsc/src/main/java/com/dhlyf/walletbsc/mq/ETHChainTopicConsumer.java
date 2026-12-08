@@ -174,14 +174,14 @@ public class ETHChainTopicConsumer implements ChainTopicConsumerService{
                             jsonObject.put("toAddress", to);
                             jsonObject.put("fromAddress", from);
                             jsonObject.put("amount", valueEth);
-                            jsonObject.put("symbol", "ETH");
+                            jsonObject.put("symbol", "BNB");
                             jsonObject.put("contract", "0");
                             jsonObject.put("transactionType", 0);
                             jsonObject.put("blockNumber", blockNumber);
 
 
                             kafkaProducer.sendMessage(topic.getDeposit(), jsonObject.toString());
-                            log.info("交易ID：{} 类型：{} 到账地址：{} 金额：{}", hash, "ETH", to, valueEth);
+                            log.info("交易ID：{} 类型：{} 到账地址：{} 金额：{}", hash, "BNB", to, valueEth);
                         }else{
                             log.warn("交易ID：{} 地址：{} 不存在", hash, to);
                         }

@@ -324,7 +324,7 @@ public class TronUtil {
         log.info("transferTrc20Raw triggerconstantcontract url:{} param:{}",url, paramStr);
         String createtransactionResult = HttpUtil.createPost(url)
                 .header("Content-Type", "application/json")
-                .setHttpProxy("172.20.6.59", 3128)
+                
                 .header("TRON-PRO-API-KEY","a8a8cdd6-b471-4103-a0d9-0e5a5eb55dbe")
 //                .header("TRON-PRO-API-KEY","cf83ec51-156c-41cc-870b-77144e26c1b8")
                 .body(paramStr)
@@ -356,7 +356,7 @@ public class TronUtil {
             String broadcasthexParam = jsonObjectGB.toJSONString();
             log.info("transferTrc20Raw broadcasthexParam:{}",broadcasthexParam);
             String broadcasthexResult = HttpUtil.createPost(trongridUrl + "/wallet/broadcasthex")
-                    .setHttpProxy("172.20.6.59", 3128)
+                    
                     .header("TRON-PRO-API-KEY","a8a8cdd6-b471-4103-a0d9-0e5a5eb55dbe")
                     .header("Content-Type", "application/json")
                     .body(broadcasthexParam)
@@ -403,7 +403,7 @@ public class TronUtil {
         log.info("transferTrc20Raw triggerconstantcontract url:{} param:{}",url, paramStr);
         String createtransactionResult = HttpUtil.createPost(url)
                 .header("Content-Type", "application/json")
-                .setHttpProxy("172.20.6.59", 3128)
+                
                 .header("TRON-PRO-API-KEY","a8a8cdd6-b471-4103-a0d9-0e5a5eb55dbe")
 //                .header("TRON-PRO-API-KEY","cf83ec51-156c-41cc-870b-77144e26c1b8")
                 .body(paramStr)
@@ -435,7 +435,7 @@ public class TronUtil {
             String broadcasthexParam = jsonObjectGB.toJSONString();
             log.info("transferTrc20Raw broadcasthexParam:{}",broadcasthexParam);
             String broadcasthexResult = HttpUtil.createPost(trongridUrl + "/wallet/broadcasthex")
-                    .setHttpProxy("172.20.6.59", 3128)
+                    
                     .header("TRON-PRO-API-KEY","a8a8cdd6-b471-4103-a0d9-0e5a5eb55dbe")
                     .header("Content-Type", "application/json")
                     .body(broadcasthexParam)
@@ -470,7 +470,7 @@ public class TronUtil {
         log.info("transferTrxRaw param:{}",param.toJSONString());
         String createtransactionResult = HttpUtil.createPost(url)
                 .header("Content-Type", "application/json")
-                .setHttpProxy("172.20.6.59", 3128)
+                
                 .header("TRON-PRO-API-KEY","a8a8cdd6-b471-4103-a0d9-0e5a5eb55dbe")
 //                .header("TRON-PRO-API-KEY","cf83ec51-156c-41cc-870b-77144e26c1b8")
                 .body(param.toJSONString())
@@ -501,7 +501,7 @@ public class TronUtil {
             jsonObjectGB.put("transaction", signReulst);
 
             String broadcasthexResult = HttpUtil.createPost(trongridUrl + "/wallet/broadcasthex")
-                    .setHttpProxy("172.20.6.59", 3128)
+                    
                     .header("TRON-PRO-API-KEY","a8a8cdd6-b471-4103-a0d9-0e5a5eb55dbe")
                     .header("Content-Type", "application/json")
                     .body(jsonObjectGB.toJSONString())
@@ -533,7 +533,7 @@ public class TronUtil {
         log.info("transferTrxRaw param:{}",param.toJSONString());
         String createtransactionResult = HttpUtil.createPost(url)
                 .header("Content-Type", "application/json")
-                .setHttpProxy("172.20.6.59", 3128)
+                
                 .header("TRON-PRO-API-KEY","a8a8cdd6-b471-4103-a0d9-0e5a5eb55dbe")
 //                .header("TRON-PRO-API-KEY","cf83ec51-156c-41cc-870b-77144e26c1b8")
                 .body(param.toJSONString())
@@ -564,7 +564,7 @@ public class TronUtil {
             jsonObjectGB.put("transaction", signReulst);
 
             String broadcasthexResult = HttpUtil.createPost(trongridUrl + "/wallet/broadcasthex")
-                    .setHttpProxy("172.20.6.59", 3128)
+                    
                     .header("TRON-PRO-API-KEY","a8a8cdd6-b471-4103-a0d9-0e5a5eb55dbe")
                     .header("Content-Type", "application/json")
                     .body(jsonObjectGB.toJSONString())

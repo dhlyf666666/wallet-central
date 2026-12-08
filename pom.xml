@@ -12,6 +12,16 @@
     <artifactId>wallet</artifactId>
     <version>0.0.1-SNAPSHOT</version>
     <packaging>pom</packaging>
+    <name>Wallet Central</name>
+    <description>Enterprise multi-chain hot/cold custody, deposit/withdrawal clearing, and offline signing engine.</description>
+    <url>https://github.com/dhlyf666666/wallet-central</url>
+
+    <licenses>
+        <license>
+            <name>MIT License</name>
+            <url>https://opensource.org/licenses/MIT</url>
+        </license>
+    </licenses>
 
     <properties>
         <java.version>21</java.version>
@@ -22,12 +32,26 @@
         <module>wallet-support</module>
         <module>wallet-service</module>
         <module>wallet-model</module>
+        <module>wallet-evm-core</module>
         <module>wallet-tron</module>
         <module>wallet-fil</module>
         <module>wallet-bsc</module>
         <module>wallet-btc</module>
         <module>wallet-eth</module>
         <module>wallet-aleo</module>
+        <module>wallet-polygon</module>
+        <module>wallet-arb</module>
+        <module>wallet-op</module>
+        <module>wallet-base</module>
+        <module>wallet-avax</module>
+        <module>wallet-sol</module>
+        <module>wallet-sui</module>
+        <module>wallet-apt</module>
+        <module>wallet-ton</module>
+        <module>wallet-xrp</module>
+        <module>wallet-ltc</module>
+        <module>wallet-doge</module>
+        <module>wallet-cold</module>
     </modules>
 
     <dependencies>
@@ -71,5 +95,12 @@
             </dependency>
         </dependencies>
     </dependencyManagement>
+
+    <repositories>
+        <repository>
+            <id>jitpack.io</id>
+            <url>https://jitpack.io</url>
+        </repository>
+    </repositories>
 
 </project>

@@ -21,8 +21,6 @@ public class AleoChainServiceImpl implements ChainService {
 
     @Autowired
     private FeeTransferService feeTransferService;
-    @Autowired
-    private ChainService chainService;
 
     @Override
     public Long getNowBlockNumber() {

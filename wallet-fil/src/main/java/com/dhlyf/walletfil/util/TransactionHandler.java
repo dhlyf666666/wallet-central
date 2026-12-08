@@ -7,7 +7,7 @@ import co.nstant.in.cbor.model.DataItem;
 import co.nstant.in.cbor.model.UnsignedInteger;
 import com.dhlyf.walletfil.model.fil.FilecoinCnt;
 import com.dhlyf.walletfil.model.fil.Transaction;
-import ove.crypto.digest.Blake2b;
+import org.bouncycastle.crypto.digests.Blake2bDigest;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -86,11 +86,7 @@ public class TransactionHandler {
      *                通过交易结构体字节获取CidHash
      */
     public static byte[] getCidHash(byte[] message) {
-        Blake2b.Param param = new Blake2b.Param();
-        param.setDigestLength(32);
-
-        //消息体字节
-        byte[] messageByte = Blake2b.Digest.newInstance(param).digest(message);
+        byte[] messageByte = blake2b256(message);
 
         int xlen = CID_PREFIX.length;
         int ylen = messageByte.length;
@@ -100,7 +96,15 @@ public class TransactionHandler {
         System.arraycopy(CID_PREFIX, 0, result, 0, xlen);
         System.arraycopy(messageByte, 0, result, xlen, ylen);
 
-        return Blake2b.Digest.newInstance(param).digest(result);
+        return blake2b256(result);
+    }
+
+    private static byte[] blake2b256(byte[] input) {
+        Blake2bDigest digest = new Blake2bDigest(256);
+        digest.update(input, 0, input.length);
+        byte[] out = new byte[32];
+        digest.doFinal(out, 0);
+        return out;
     }
 
 

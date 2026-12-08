@@ -29,7 +29,7 @@ public class ETHJob {
     NotifyService notifyService;
 
     //扫快
-    @Scheduled(fixedRate = 60000)
+    @Scheduled(fixedRateString = "${wallet.job.rate-ms:10000}")
     public void scanBlock() {
 
         RedissonUtil.withLock("TronJob.scanBlock", () -> {
@@ -43,7 +43,7 @@ public class ETHJob {
     }
 
     //拉取提现记录
-    @Scheduled(fixedRate = 60000)
+    @Scheduled(fixedRateString = "${wallet.job.rate-ms:10000}")
     public void pullWithdraw() {
 
         RedissonUtil.withLock("TronJob.pullWithdraw", () -> {
@@ -57,7 +57,7 @@ public class ETHJob {
     }
 
     //推送上链提现
-    @Scheduled(fixedRate = 60000)
+    @Scheduled(fixedRateString = "${wallet.job.rate-ms:10000}")
     public void pushWithdraw() {
 
         RedissonUtil.withLock("TronJob.pushWithdraw", () -> {
@@ -72,7 +72,7 @@ public class ETHJob {
 
 
     //处理提现
-    @Scheduled(fixedRate = 60000)
+    @Scheduled(fixedRateString = "${wallet.job.rate-ms:10000}")
     public void handleWithdraw() {
 
         RedissonUtil.withLock("TronJob.handleWithdraw", () -> {
@@ -85,7 +85,7 @@ public class ETHJob {
     }
 
     //撤销提现
-    @Scheduled(fixedRate = 60000)
+    @Scheduled(fixedRateString = "${wallet.job.rate-ms:10000}")
     public void cancelWithdraw() {
 
         RedissonUtil.withLock("TronJob.cancelWithdraw", () -> {
@@ -99,7 +99,7 @@ public class ETHJob {
     }
 
     //通知任务处理
-    @Scheduled(fixedRate = 60000)
+    @Scheduled(fixedRateString = "${wallet.job.rate-ms:10000}")
     public void notifyTask() {
 
         RedissonUtil.withLock("TronJob.notifyTask", () -> {
@@ -113,7 +113,7 @@ public class ETHJob {
     }
 
 //    充值归集
-    @Scheduled(fixedRate = 30*60000)
+    @Scheduled(fixedRateString = "${wallet.job.collect-rate-ms:25000}")
     public void collectDeposit() {
 
         RedissonUtil.withLock("TronJob.collectDeposit", () -> {

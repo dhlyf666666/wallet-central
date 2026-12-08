@@ -34,17 +34,17 @@
         </dependency>
 
         <dependency>
-            <groupId>org.tron.trident</groupId>
+            <groupId>com.github.tronprotocol.trident</groupId>
             <artifactId>abi</artifactId>
             <version>0.8.0</version>
         </dependency>
         <dependency>
-            <groupId>org.tron.trident</groupId>
+            <groupId>com.github.tronprotocol.trident</groupId>
             <artifactId>utils</artifactId>
             <version>0.8.0</version>
         </dependency>
         <dependency>
-            <groupId>org.tron.trident</groupId>
+            <groupId>com.github.tronprotocol.trident</groupId>
             <artifactId>core</artifactId>
             <version>0.8.0</version>
         </dependency>
@@ -53,7 +53,13 @@
         <dependency>
             <groupId>io.grpc</groupId>
             <artifactId>grpc-all</artifactId>
-            <version>1.45.1</version>
+            <version>1.31.0</version>
+        </dependency>
+
+        <dependency>
+            <groupId>org.bouncycastle</groupId>
+            <artifactId>bcprov-jdk18on</artifactId>
+            <version>1.78.1</version>
         </dependency>
 
     </dependencies>

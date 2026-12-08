@@ -1,12 +1,16 @@
 package com.dhlyf.walletmodel.web.req.cool;
 
+import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 
 import java.util.List;
 
 @Data
 @Builder
+@NoArgsConstructor
+@AllArgsConstructor
 public class Trc20Raw {
 
     private String txID;
@@ -18,6 +22,8 @@ public class Trc20Raw {
 
     @Data
     @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
     public static class RawData {
         private List<Contract> contract;
         private long fee_limit;
@@ -25,32 +31,33 @@ public class Trc20Raw {
         private long expiration;
         private String ref_block_hash;
         private String ref_block_bytes;
-
-        // Getters and Setters
     }
 
     @Data
     @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
     public static class Contract {
         private String type;
         private Parameter parameter;
-
     }
 
     @Data
     @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
     public static class Parameter {
         private Value value;
         private String type_url;
-
     }
 
     @Data
     @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
     public static class Value {
         private String data;
         private String owner_address;
         private String contract_address;
-
     }
 }

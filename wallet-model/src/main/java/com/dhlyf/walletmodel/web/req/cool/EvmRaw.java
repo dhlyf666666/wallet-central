@@ -1,0 +1,31 @@
+package com.dhlyf.walletmodel.web.req.cool;
+
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.math.BigInteger;
+
+/**
+ * 通用 EVM 系（ETH / BSC / Polygon / Arbitrum / Optimism / Base / Avalanche）冷钱包待签交易参数
+ */
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class EvmRaw {
+
+    private String privateKey;
+    private String toAddress;
+    private String contractAddress;
+    private BigInteger value;
+    private String data;
+    private BigInteger gasPrice;
+    private BigInteger gasLimit;
+    private BigInteger nonce;
+    /** 0 - 原生主链币转账，1 - ERC-20 代币转账 */
+    private Integer type;
+    /** 可选显式指定 EIP-155 Chain ID */
+    private Long chainId;
+}

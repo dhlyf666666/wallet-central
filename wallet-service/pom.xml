@@ -46,12 +46,6 @@
             <version>0.0.1-SNAPSHOT</version>
         </dependency>
 
-        <dependency>
-            <groupId>com.dhlfy</groupId>
-            <artifactId>finance-rpc-client</artifactId>
-            <version>0.0.1-SNAPSHOT</version>
-        </dependency>
-
     </dependencies>
 
 <!--    <build>-->

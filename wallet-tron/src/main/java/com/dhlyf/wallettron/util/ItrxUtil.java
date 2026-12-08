@@ -61,7 +61,7 @@ public class ItrxUtil {
 //        log.info("rentEnergy signature: {}", signature);
 
         String body = HttpUtil.createPost(itrxUrl + "/api/v1/frontend/order")
-                .setHttpProxy("172.20.6.59", 3128)
+                
                 .header("API-KEY", itrxKey)
                 .header("TIMESTAMP", timestamp)
                 .header("SIGNATURE", signature)

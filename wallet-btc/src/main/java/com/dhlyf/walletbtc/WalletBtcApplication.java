@@ -20,7 +20,7 @@ public class WalletBtcApplication {
     private String rpcAddress;
     @Value("${btc.wallet.path}")
     private String walletPath;
-    @Value("coolwallet.url")
+    @Value("${coolwallet.url}")
     private String coolWalletUrl;
 
     @Bean

@@ -212,11 +212,19 @@ public class EthUtil {
             ethRaw.setToAddress(address);
             ethRaw.setPrivateKey(privateKey);
             ethRaw.setGasPrice(gasPrice);
-            ethRaw.setGasLimit(BigInteger.valueOf(60000));
+            ethRaw.setGasLimit(BigInteger.valueOf(21000));
             ethRaw.setValue(ethToWei(amount));
             String sign = coolSign(ethRaw);
 
             EthSendTransaction ethSendTransaction = web3j.ethSendRawTransaction(sign).sendAsync().get();
+            if (ethSendTransaction.hasError()) {
+                Response.Error error = ethSendTransaction.getError();
+                log.error("Error code {} Error message {}", error.getCode(), error.getMessage());
+                throw new WalletException.Builder()
+                        .code(WalletResult.UNKNOWN_ERROR.getCode())
+                        .msg(error.getMessage())
+                        .build();
+            }
             String transactionHash = ethSendTransaction.getTransactionHash();
 
             return transactionHash;
@@ -233,7 +241,7 @@ public class EthUtil {
 
     public static String coolSign(EthRaw ethRaw){
 
-        log.info("coolSign btcRaw:{}",ethRaw);
+        log.info("coolSign bscRaw:{}",ethRaw);
         RequestData requestData = CoolWalletFormatParam.formatParma(ethRaw, Chain.BNB);
         String requestCoolWalletParam = JSONObject.toJSONString(requestData);
         log.info("requestCoolWalletParam:{}",requestCoolWalletParam);
@@ -258,7 +266,6 @@ public class EthUtil {
 
     public static JSONObject getGastracker(){
         String body = HttpUtil.createGet(etherscanUrl + "?module=gastracker&action=gasoracle&apikey=")
-                .setHttpProxy("172.20.6.59", 3128)
                 .execute().body();
         JSONObject jsonObject = JSONObject.parseObject(body);
         return jsonObject;

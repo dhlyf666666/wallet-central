@@ -1,14 +1,11 @@
 package com.dhlyf.walletservice.service.impl;
 
-import cn.hutool.http.HttpResponse;
-import cn.hutool.http.HttpUtil;
 import com.alibaba.fastjson2.JSONObject;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.dhlyf.walletdao.mybatis.mapper.NotifyMapper;
 import com.dhlyf.walletdao.mybatis.orm.Notify;
-import com.dhlyf.walletmodel.common.HttpApplicationType;
+import com.dhlyf.walletservice.hook.DepositArrivalHook;
 import com.dhlyf.walletservice.service.ChainService;
 import com.dhlyf.walletservice.service.NotifyService;
 import lombok.extern.slf4j.Slf4j;
@@ -20,45 +17,37 @@ import java.util.List;
 
 @Service
 @Slf4j
-public class NotifyServiceImpl extends ServiceImpl<NotifyMapper, Notify> implements NotifyService{
-
+public class NotifyServiceImpl extends ServiceImpl<NotifyMapper, Notify> implements NotifyService {
 
     @Autowired
     private ChainService chainService;
 
+    @Autowired
+    private DepositArrivalHook depositArrivalHook;
+
     @Override
     public void notifyTask() {
         List<Notify> waitNotifyTask = queryWaitNotifyTask();
-        if(!CollectionUtils.isEmpty(waitNotifyTask)){
+        if (!CollectionUtils.isEmpty(waitNotifyTask)) {
             for (Notify notify : waitNotifyTask) {
-                log.info("开始通知:{} 错误次数: {} ", JSONObject.toJSONString(notify), notify.getErrorCount() >= 10);
-                //错误次数大于10次，直接标记为失败
-                if(notify.getErrorCount() >= 10){
+                int currentErrors = notify.getErrorCount() == null ? 0 : notify.getErrorCount();
+                log.info("开始处理到账通知钩子:{} 已失败次数:{}", JSONObject.toJSONString(notify), currentErrors);
+                // 错误次数大于等于10次，标记为异常终止
+                if (currentErrors >= 10) {
                     notify.setStatus(3);
                     updateById(notify);
                     continue;
                 }
-                log.info("准备通知");
-                HttpResponse httpResponse = HttpUtil.createPost("http://127.0.0.1:8081" + notify.getUrl())
-                        .header("Content-Type", HttpApplicationType.JSON.getType())
-                        .body(notify.getParams())
-                        .execute();
-                log.info("params:{} notifyTask httpResponse:{}", notify.getParams(), httpResponse);
-                if(httpResponse.getStatus() == 200){
-                    JSONObject jsonObject = JSONObject.parseObject(httpResponse.body());
-                    if(jsonObject.getInteger("code") == 0) {
-                        notify.setStatus(1);
-                        updateById(notify);
-                    }else{
-                        notify.setStatus(2);
-                        notify.setMessage(httpResponse.body());
-                        notify.setErrorCount(notify.getErrorCount() + 1);
-                        updateById(notify);
-                    }
-                }else{
+
+                DepositArrivalHook.HookDeliveryResult result = depositArrivalHook.deliver(notify);
+                if (result.success()) {
+                    notify.setStatus(1);
+                    notify.setMessage(result.message());
+                    updateById(notify);
+                } else {
                     notify.setStatus(2);
-                    notify.setMessage(httpResponse.getStatus()+"");
-                    notify.setErrorCount(notify.getErrorCount() + 1);
+                    notify.setMessage(result.message());
+                    notify.setErrorCount(currentErrors + 1);
                     updateById(notify);
                 }
             }
@@ -71,6 +60,4 @@ public class NotifyServiceImpl extends ServiceImpl<NotifyMapper, Notify> impleme
         queryWrapper.in(Notify::getStatus, 0, 2).eq(Notify::getChainType, chainService.getChain());
         return baseMapper.selectList(queryWrapper);
     }
-
-
 }

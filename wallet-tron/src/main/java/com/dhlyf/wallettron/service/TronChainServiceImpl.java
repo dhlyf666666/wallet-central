@@ -24,8 +24,6 @@ public class TronChainServiceImpl implements ChainService {
 
     @Autowired
     private FeeTransferService feeTransferService;
-    @Autowired
-    private ChainService chainService;
 
     @Override
     public Long getNowBlockNumber() {
@@ -63,6 +61,11 @@ public class TronChainServiceImpl implements ChainService {
     };
 
     @Override
+    public BigDecimal getTokenBalance(String address, String contractAddress) {
+        return TronUtil.getTrc20Balance(address, contractAddress);
+    }
+
+    @Override
     public String getHotWalletAddress(){
         return TronUtil.getHotWalletAddress();
     };
@@ -95,7 +98,7 @@ public class TronChainServiceImpl implements ChainService {
 
 
             boolean usdtEnough = usdtEnough(account.getAddress());
-            BigDecimal targetEnergyLimit = usdtEnough ? new BigDecimal("32000") : new BigDecimal("64000L");
+            BigDecimal targetEnergyLimit = usdtEnough ? new BigDecimal("32000") : new BigDecimal("64000");
             boolean energyEnough = energyEnough(account.getAddress(), targetEnergyLimit);
 
             if(!energyEnough){
@@ -182,7 +185,7 @@ public class TronChainServiceImpl implements ChainService {
         feeTransfer.setAmount(fee);
         feeTransfer.setTxid(hash);
         feeTransfer.setStatus(1);
-        feeTransfer.setChainType(chainService.getChain());
+        feeTransfer.setChainType(this.getChain());
         feeTransferService.save(feeTransfer);
         return hash;
     }

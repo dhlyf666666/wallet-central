@@ -22,11 +22,13 @@ WD_RESP=$(curl -sf -X POST "${COLD_URL}/mock-finance/orders/withdraw" \
   -d '{"chainType":"ETH","transactionType":0,"address":"0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC","amount":0.45}')
 echo "上游提现单: ${WD_RESP}"
 
+WD_ID=$(echo "${WD_RESP}" | jq -r '.data.order.id')
+
 echo "=== [Step 4] 等待热钱包定时任务完成：扫块 -> Kafka入账 -> 充值到账钩子回调 -> 提现拉取 -> 冷签上链 -> 哈希回推钩子 ==="
 for i in $(seq 1 40); do
   OVERVIEW=$(curl -sf "${COLD_URL}/mock-finance/overview")
-  DEP_COUNT=$(echo "${OVERVIEW}" | jq '.data.receivedDepositCallbacks | length')
-  WD_STATUS=$(echo "${OVERVIEW}" | jq -r '.data.upstreamWithdrawOrders[0].status // "NONE"')
+  DEP_COUNT=$(echo "${OVERVIEW}" | jq --arg addr "${DEPOSIT_ADDR}" '[.data.receivedDepositCallbacks[] | select(.address == $addr)] | length')
+  WD_STATUS=$(echo "${OVERVIEW}" | jq -r --argjson wid "${WD_ID}" '([.data.upstreamWithdrawOrders[] | select(.order.id == $wid)][0].status) // "NONE"')
   if [ "${DEP_COUNT}" -ge 1 ] && [ "${WD_STATUS}" = "ON_CHAIN_HASHED" ]; then
     echo ">>> 闭环验证全部达成！(耗时 $((i*2))s)"
     echo "${OVERVIEW}" | jq .

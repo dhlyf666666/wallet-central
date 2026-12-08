@@ -4,6 +4,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import lombok.ToString;
 
 /**
  * Solana（原生 SOL 与 SPL Token）冷钱包待签交易参数
@@ -14,6 +15,7 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class SolRaw {
 
+    @ToString.Exclude
     private String privateKey;
     private String fromAddress;
     private String toAddress;

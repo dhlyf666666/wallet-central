@@ -87,6 +87,11 @@ public class DefaultDepositArrivalHook implements DepositArrivalHook {
             return HookDeliveryResult.ok("LOCAL_HOOK_ACK");
         }
 
+        if (!isSafeWebhookTarget(targetUrl)) {
+            log.error("[WEBHOOK_SECURITY] 拦截潜在 SSRF 风险回调地址: {}", targetUrl);
+            return HookDeliveryResult.fail("BLOCKED_UNSAFE_WEBHOOK_URL");
+        }
+
         try (HttpResponse response = HttpUtil.createPost(targetUrl)
                 .header("Content-Type", HttpApplicationType.JSON.getType())
                 .header("X-Wallet-App-Id", properties.getAppId())
@@ -135,6 +140,28 @@ public class DefaultDepositArrivalHook implements DepositArrivalHook {
         }
         String legacy = environment.getProperty("REQUEST_MD5_SIGN_KEY");
         return legacy != null ? legacy : "";
+    }
+
+    private static boolean isSafeWebhookTarget(String urlStr) {
+        try {
+            java.net.URI uri = java.net.URI.create(urlStr);
+            String scheme = uri.getScheme();
+            String host = uri.getHost();
+            if (scheme == null || host == null) {
+                return false;
+            }
+            String s = scheme.toLowerCase();
+            if (!"http".equals(s) && !"https".equals(s)) {
+                return false;
+            }
+            String h = host.toLowerCase();
+            return !h.equals("169.254.169.254")
+                    && !h.equals("100.100.100.200")
+                    && !h.equals("metadata.google.internal")
+                    && !h.startsWith("169.254.");
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     private static String trimTrailingSlash(String url) {

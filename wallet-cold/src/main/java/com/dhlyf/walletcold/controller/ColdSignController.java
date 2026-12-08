@@ -82,8 +82,20 @@ public class ColdSignController {
     @Value("${cold.avax.chain-id:43114}")
     private long avaxChainId;
 
+    @Value("${cold.admin-token:wallet-cold-admin-dev-token}")
+    private String coldAdminToken;
+
     @PostMapping("/cold/vault/unlock")
-    public CommonResult<Boolean> unlockVault(@RequestBody Map<String, String> body) {
+    public CommonResult<Boolean> unlockVault(
+            @org.springframework.web.bind.annotation.RequestHeader(value = "X-Cold-Admin-Token", required = false) String providedToken,
+            @RequestBody Map<String, String> body) {
+        if (coldAdminToken == null || coldAdminToken.isBlank() || providedToken == null
+                || !java.security.MessageDigest.isEqual(
+                        coldAdminToken.trim().getBytes(StandardCharsets.UTF_8),
+                        providedToken.trim().getBytes(StandardCharsets.UTF_8))) {
+            log.warn("[COLD_SECURITY] 拒绝未授权的主密钥解锁请求");
+            return CommonResult.failed(403, "FORBIDDEN_INVALID_ADMIN_TOKEN");
+        }
         coldKeyVault.unlock(body.get("masterSecret"));
         return new CommonResult<>(0, "success", true);
     }

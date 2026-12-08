@@ -84,4 +84,31 @@ class HookSpiUnitTest {
         Assertions.assertTrue(withdrawHook.onWithdrawCancelled(Chain.ETH,
                 WithdrawHookRequests.CancelReq.builder().id(1L).withdrawId(2L).build()));
     }
+
+    @Test
+    void testWebhookReplayWindowAndSsrfProtection() {
+        // 1. 过期重放时间戳拦截（超出 5 分钟窗口）
+        DepositArrivalHookPayload payload = DepositArrivalHookPayload.builder()
+                .depositId(202L).chainType("ETH").symbol("ETH").amount(BigDecimal.ONE).build();
+        long expiredTs = System.currentTimeMillis() - 10 * 60 * 1000L;
+        String validOldSig = HookSignUtil.computeSign(
+                "wallet-central", Chain.ETH, "DEPOSIT_ARRIVED", expiredTs, "nonce-old-1", payload, "sec");
+        HookEnvelope<DepositArrivalHookPayload> expiredEnv = HookEnvelope.<DepositArrivalHookPayload>builder()
+                .appId("wallet-central").chain(Chain.ETH).eventType("DEPOSIT_ARRIVED")
+                .timestamp(expiredTs).nonce("nonce-old-1").sign(validOldSig).data(payload).build();
+        Assertions.assertFalse(HookSignUtil.verify(expiredEnv, "sec"),
+                "Expired webhook envelope must be rejected against replay attacks");
+
+        // 2. 云元数据内网 SSRF 回调地址拦截
+        WalletHookProperties props = new WalletHookProperties();
+        props.setEnabled(true);
+        DefaultDepositArrivalHook hook = new DefaultDepositArrivalHook(props, new MockEnvironment());
+        Notify ssrfNotify = new Notify();
+        ssrfNotify.setId(500L);
+        ssrfNotify.setUrl("http://169.254.169.254/latest/meta-data/iam/security-credentials/");
+        ssrfNotify.setParams("{}");
+        DepositArrivalHook.HookDeliveryResult ssrfRes = hook.deliver(ssrfNotify);
+        Assertions.assertFalse(ssrfRes.success());
+        Assertions.assertEquals("BLOCKED_UNSAFE_WEBHOOK_URL", ssrfRes.message());
+    }
 }

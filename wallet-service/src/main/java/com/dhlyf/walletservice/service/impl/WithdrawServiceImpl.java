@@ -2,6 +2,7 @@ package com.dhlyf.walletservice.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.dhlyf.walletdao.mybatis.mapper.WithdrawMapper;
 import com.dhlyf.walletdao.mybatis.orm.Coin;
@@ -19,8 +20,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 
@@ -31,7 +35,6 @@ import java.util.UUID;
 
 @Service
 @Slf4j
-@Transactional
 public class WithdrawServiceImpl extends ServiceImpl<WithdrawMapper, Withdraw> implements WithdrawService {
 
     @Autowired
@@ -40,8 +43,9 @@ public class WithdrawServiceImpl extends ServiceImpl<WithdrawMapper, Withdraw> i
     private ChainService chainService;
     @Autowired
     private WithdrawLifecycleHook withdrawLifecycleHook;
+    @Autowired
+    private PlatformTransactionManager transactionManager;
 
-    //根据Withdraw中的属性查询提现信息
     @Override
     public List<Withdraw> findByWithdraw(Withdraw withdraw) {
         QueryWrapper<Withdraw> queryWrapper = new QueryWrapper<>();
@@ -49,11 +53,12 @@ public class WithdrawServiceImpl extends ServiceImpl<WithdrawMapper, Withdraw> i
         return baseMapper.selectList(queryWrapper);
     }
 
-    //启动一个新事务
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     @Override
     public void updateByRequiresNew(Withdraw withdraw) {
-        this.updateById(withdraw);
+        new TransactionTemplate(transactionManager) {{
+            setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        }}.executeWithoutResult(status -> updateById(withdraw));
     }
 
     @Override
@@ -62,47 +67,50 @@ public class WithdrawServiceImpl extends ServiceImpl<WithdrawMapper, Withdraw> i
         Long lastBizId = getMaxBizId(currentChain.name());
 
         List<WithdrawOrderVO> withdrawList = withdrawLifecycleHook.pullPendingWithdraws(currentChain, lastBizId);
-        if (!CollectionUtils.isEmpty(withdrawList)) {
-            List<Withdraw> saveWithdrawList = new ArrayList<>();
-            for (WithdrawOrderVO bizWithdraw : withdrawList) {
-                if (bizWithdraw.getId() != null && isExistBizId(bizWithdraw.getId())) {
-                    continue;
-                }
-                if (StringUtils.hasText(bizWithdraw.getChainType())
-                        && !currentChain.name().equalsIgnoreCase(bizWithdraw.getChainType())) {
-                    continue;
-                }
-
-                Withdraw withdraw = new Withdraw();
-                Integer txType = bizWithdraw.getTransactionType() == null ? 0 : bizWithdraw.getTransactionType();
-                if (Integer.valueOf(0).equals(txType)) {
-                    Coin coin = contractService.getByType(CoinType.main, currentChain);
-                    if (coin != null) {
-                        withdraw.setCoinName(coin.getCoinName());
-                    } else {
-                        withdraw.setCoinName(currentChain.name());
-                    }
-                } else {
-                    Coin coin = contractService.getByAddress(bizWithdraw.getContractAddress());
-                    if (coin != null) {
-                        withdraw.setCoinName(coin.getCoinName());
-                    }
-                }
-
-                withdraw.setBizId(bizWithdraw.getId());
-                withdraw.setAddress(bizWithdraw.getAddress());
-                withdraw.setAmount(bizWithdraw.getRealMoney());
-                withdraw.setContract(StringUtils.hasText(bizWithdraw.getContractAddress())
-                        ? bizWithdraw.getContractAddress() : "0");
-                withdraw.setStatus(WithdrawStatus.SAVED.getValue());
-                withdraw.setTransactionType(txType);
-                withdraw.setChainType(currentChain.name());
-                saveWithdrawList.add(withdraw);
+        if (CollectionUtils.isEmpty(withdrawList)) {
+            return;
+        }
+        List<Withdraw> saveWithdrawList = new ArrayList<>();
+        for (WithdrawOrderVO bizWithdraw : withdrawList) {
+            if (bizWithdraw == null || !StringUtils.hasText(bizWithdraw.getAddress())
+                    || bizWithdraw.getRealMoney() == null
+                    || bizWithdraw.getRealMoney().compareTo(BigDecimal.ZERO) <= 0) {
+                log.warn("拒绝非法或非正金额提现单: {}", bizWithdraw);
+                continue;
             }
-            if (!saveWithdrawList.isEmpty()) {
-                saveBatch(saveWithdrawList);
-                log.info("拉取并入库提现单数量: {}, chain: {}", saveWithdrawList.size(), currentChain);
+            if (bizWithdraw.getId() != null && isExistBizId(bizWithdraw.getId())) {
+                continue;
             }
+            if (StringUtils.hasText(bizWithdraw.getChainType())
+                    && !currentChain.name().equalsIgnoreCase(bizWithdraw.getChainType())) {
+                continue;
+            }
+
+            Withdraw withdraw = new Withdraw();
+            Integer txType = bizWithdraw.getTransactionType() == null ? 0 : bizWithdraw.getTransactionType();
+            if (Integer.valueOf(0).equals(txType)) {
+                Coin coin = contractService.getByType(CoinType.main, currentChain);
+                withdraw.setCoinName(coin != null ? coin.getCoinName() : currentChain.getMainSymbol());
+            } else {
+                Coin coin = contractService.getByAddress(bizWithdraw.getContractAddress());
+                if (coin != null) {
+                    withdraw.setCoinName(coin.getCoinName());
+                }
+            }
+
+            withdraw.setBizId(bizWithdraw.getId());
+            withdraw.setAddress(bizWithdraw.getAddress().trim());
+            withdraw.setAmount(bizWithdraw.getRealMoney());
+            withdraw.setContract(StringUtils.hasText(bizWithdraw.getContractAddress())
+                    ? bizWithdraw.getContractAddress().trim() : "0");
+            withdraw.setStatus(WithdrawStatus.SAVED.getValue());
+            withdraw.setTransactionType(txType);
+            withdraw.setChainType(currentChain.name());
+            saveWithdrawList.add(withdraw);
+        }
+        if (!saveWithdrawList.isEmpty()) {
+            new TransactionTemplate(transactionManager).executeWithoutResult(status -> saveBatch(saveWithdrawList));
+            log.info("拉取并入库提现单数量: {}, chain: {}", saveWithdrawList.size(), currentChain);
         }
     }
 
@@ -110,84 +118,89 @@ public class WithdrawServiceImpl extends ServiceImpl<WithdrawMapper, Withdraw> i
     public void handleWithdraw() {
         MDC.put("uuid", UUID.randomUUID().toString().replaceAll("-", ""));
         try {
-            List<Integer> pendingStatus = new ArrayList<>();
-            pendingStatus.add(WithdrawStatus.SAVED.getValue());
-            pendingStatus.add(WithdrawStatus.BALANCE_NOT_ENOUGH.getValue());
+            List<Integer> claimableStatuses = List.of(
+                    WithdrawStatus.SAVED.getValue(),
+                    WithdrawStatus.BALANCE_NOT_ENOUGH.getValue()
+            );
 
             LambdaQueryWrapper<Withdraw> queryWrapper = new LambdaQueryWrapper<>();
-            queryWrapper.in(Withdraw::getStatus, pendingStatus).eq(Withdraw::getChainType, chainService.getChain());
+            queryWrapper.in(Withdraw::getStatus, claimableStatuses)
+                    .eq(Withdraw::getChainType, chainService.getChain());
             List<Withdraw> withdrawList = list(queryWrapper);
+            if (CollectionUtils.isEmpty(withdrawList)) {
+                return;
+            }
 
-            if (!CollectionUtils.isEmpty(withdrawList)) {
-                String hotWalletAddr = chainService.getHotWalletAddress();
-                for (Withdraw withdraw : withdrawList) {
-                    MDC.put("uuid", UUID.randomUUID().toString().replaceAll("-", ""));
-                    log.info("提现ID：{} , 提现地址：{} 开始处理", withdraw.getId(), withdraw.getAddress());
-                    if (StringUtils.hasText(withdraw.getHash())) {
-                        log.warn("提现ID：{} , 提现地址：{} 已经有hash了", withdraw.getId(), withdraw.getAddress());
+            TransactionTemplate requiresNew = new TransactionTemplate(transactionManager);
+            requiresNew.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+
+            String hotWalletAddr = chainService.getHotWalletAddress();
+            for (Withdraw withdraw : withdrawList) {
+                MDC.put("uuid", UUID.randomUUID().toString().replaceAll("-", ""));
+                try {
+                    if (StringUtils.hasText(withdraw.getHash())
+                            || withdraw.getAmount() == null
+                            || withdraw.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
                         continue;
                     }
-                    //更新提现状态为上链中
+
+                    // 独立事务 CAS 乐观锁抢占状态为 PENDING(1)，彻底杜绝并发或异常回滚导致的重复出金双花漏洞
+                    Boolean claimed = requiresNew.execute(status -> {
+                        LambdaUpdateWrapper<Withdraw> cas = new LambdaUpdateWrapper<>();
+                        cas.eq(Withdraw::getId, withdraw.getId())
+                                .in(Withdraw::getStatus, claimableStatuses)
+                                .and(w -> w.isNull(Withdraw::getHash).or().eq(Withdraw::getHash, ""))
+                                .set(Withdraw::getStatus, WithdrawStatus.PENDING.getValue());
+                        return update(cas);
+                    });
+                    if (!Boolean.TRUE.equals(claimed)) {
+                        continue;
+                    }
                     withdraw.setStatus(WithdrawStatus.PENDING.getValue());
-                    updateByRequiresNew(withdraw);
 
-                    try {
-                        String txid;
-                        if (Integer.valueOf(1).compareTo(withdraw.getTransactionType()) == 0) {
-                            log.info("提现ID:{} 合约转账 合约地址:{}", withdraw.getId(), withdraw.getContract());
-                            Coin entity = new Coin();
-                            entity.setAddress(withdraw.getContract());
-                            Coin coin = contractService.selectOneByEntity(entity);
-                            if (coin == null) {
-                                log.error("提现ID：{} , 提现地址：{} {} 合约地址未配置",
-                                        withdraw.getId(), withdraw.getAddress(), withdraw.getContract());
-                                continue;
-                            }
-
-                            BigDecimal tokenBalance = chainService.getTokenBalance(hotWalletAddr, coin.getAddress());
-                            if (tokenBalance.compareTo(withdraw.getAmount()) < 0) {
-                                log.error("提现ID：{} , 热钱包：{} 提现金额{} 代币余额{} 余额不足",
-                                        withdraw.getId(), hotWalletAddr,
-                                        withdraw.getAmount().stripTrailingZeros().toPlainString(),
-                                        tokenBalance.stripTrailingZeros().toPlainString());
-                                withdraw.setStatus(WithdrawStatus.BALANCE_NOT_ENOUGH.getValue());
-                                updateByRequiresNew(withdraw);
-                                continue;
-                            }
-
-                            txid = chainService.transferToken(withdraw.getContract(), coin.getCoinDecimals(),
-                                    withdraw.getAddress(), withdraw.getAmount());
-                        } else if (Integer.valueOf(0).compareTo(withdraw.getTransactionType()) == 0) {
-                            log.info("提现ID:{} 主链币转账", withdraw.getId());
-                            BigDecimal balance = chainService.getBalance(hotWalletAddr);
-                            if (balance.compareTo(withdraw.getAmount()) < 0) {
-                                log.error("提现ID：{} , 热钱包：{} 提现金额{} 主链币余额{} 余额不足",
-                                        withdraw.getId(), hotWalletAddr,
-                                        withdraw.getAmount().stripTrailingZeros().toPlainString(),
-                                        balance.stripTrailingZeros().toPlainString());
-                                withdraw.setStatus(WithdrawStatus.BALANCE_NOT_ENOUGH.getValue());
-                                updateByRequiresNew(withdraw);
-                                continue;
-                            }
-                            txid = chainService.transfer(withdraw.getAddress(), withdraw.getAmount());
-                        } else {
-                            log.error("提现ID：{} , 提现地址：{} 交易类型错误: {}",
-                                    withdraw.getId(), withdraw.getAddress(), withdraw.getTransactionType());
+                    String txid;
+                    if (Integer.valueOf(1).equals(withdraw.getTransactionType())) {
+                        Coin coin = contractService.getByAddress(withdraw.getContract());
+                        if (coin == null) {
+                            log.error("提现ID：{} 合约地址未配置: {}", withdraw.getId(), withdraw.getContract());
                             continue;
                         }
-
-                        log.info("提现ID：{} , 提现地址：{} 上链成功 txid:{}", withdraw.getId(), withdraw.getAddress(), txid);
-                        if (StringUtils.hasText(txid)) {
-                            withdraw.setHash(txid);
-                            withdraw.setStatus(WithdrawStatus.HASHED.getValue());
+                        BigDecimal tokenBalance = chainService.getTokenBalance(hotWalletAddr, coin.getAddress());
+                        if (tokenBalance.compareTo(withdraw.getAmount()) < 0) {
+                            log.warn("提现ID：{} 热钱包代币余额不足 need={}, have={}",
+                                    withdraw.getId(), withdraw.getAmount(), tokenBalance);
+                            withdraw.setStatus(WithdrawStatus.BALANCE_NOT_ENOUGH.getValue());
                             updateByRequiresNew(withdraw);
+                            continue;
                         }
-                    } catch (Exception e) {
-                        log.error("提现ID：{} , 提现地址：{} 上链失败，UUID：{}",
-                                withdraw.getId(), withdraw.getAddress(), MDC.get("uuid"), e);
-                    } finally {
-                        MDC.remove("uuid");
+                        txid = chainService.transferToken(withdraw.getContract(), coin.getCoinDecimals(),
+                                withdraw.getAddress(), withdraw.getAmount());
+                    } else if (Integer.valueOf(0).equals(withdraw.getTransactionType())) {
+                        BigDecimal balance = chainService.getBalance(hotWalletAddr);
+                        BigDecimal requiredWithGas = withdraw.getAmount().add(chainService.getGas());
+                        if (balance.compareTo(requiredWithGas) < 0) {
+                            log.warn("提现ID：{} 热钱包主链币余额不足(含预估Gas) need={}, have={}",
+                                    withdraw.getId(), requiredWithGas, balance);
+                            withdraw.setStatus(WithdrawStatus.BALANCE_NOT_ENOUGH.getValue());
+                            updateByRequiresNew(withdraw);
+                            continue;
+                        }
+                        txid = chainService.transfer(withdraw.getAddress(), withdraw.getAmount());
+                    } else {
+                        log.error("提现ID：{} 未知交易类型: {}", withdraw.getId(), withdraw.getTransactionType());
+                        continue;
                     }
+
+                    if (StringUtils.hasText(txid)) {
+                        withdraw.setHash(txid);
+                        withdraw.setStatus(WithdrawStatus.HASHED.getValue());
+                        updateByRequiresNew(withdraw);
+                        log.info("提现ID：{} 广播上链并独立持久化完成 txid={}", withdraw.getId(), txid);
+                    }
+                } catch (Exception e) {
+                    log.error("提现ID：{} 上链执行异常（状态保留 PENDING 待人工核验防双花）", withdraw.getId(), e);
+                } finally {
+                    MDC.remove("uuid");
                 }
             }
         } finally {
@@ -207,7 +220,6 @@ public class WithdrawServiceImpl extends ServiceImpl<WithdrawMapper, Withdraw> i
                 Thread.startVirtualThread(() -> {
                     try {
                         MDC.put("uuid", UUID.randomUUID().toString().replaceAll("-", ""));
-                        log.info("提现ID：{} , 提现地址：{} 开始通过钩子回推上链哈希", withdraw.getId(), withdraw.getAddress());
                         WithdrawHookRequests.PushReq pushReq = WithdrawHookRequests.PushReq.builder()
                                 .bizId(withdraw.getBizId())
                                 .withdrawId(withdraw.getId())
@@ -215,12 +227,12 @@ public class WithdrawServiceImpl extends ServiceImpl<WithdrawMapper, Withdraw> i
                                 .address(withdraw.getAddress())
                                 .amount(withdraw.getAmount())
                                 .build();
-                        boolean ok = withdrawLifecycleHook.onWithdrawHashed(currentChain, pushReq);
-                        if (ok) {
-                            withdraw.setStatus(WithdrawStatus.PUSHED.getValue());
-                            updateById(withdraw);
-                        } else {
-                            log.warn("提现ID：{} , 提现地址：{} 回推未确认，将在下次周期重试", withdraw.getId(), withdraw.getAddress());
+                        if (withdrawLifecycleHook.onWithdrawHashed(currentChain, pushReq)) {
+                            LambdaUpdateWrapper<Withdraw> uw = new LambdaUpdateWrapper<>();
+                            uw.eq(Withdraw::getId, withdraw.getId())
+                                    .eq(Withdraw::getStatus, WithdrawStatus.HASHED.getValue())
+                                    .set(Withdraw::getStatus, WithdrawStatus.PUSHED.getValue());
+                            update(uw);
                         }
                     } finally {
                         MDC.remove("uuid");
@@ -242,18 +254,17 @@ public class WithdrawServiceImpl extends ServiceImpl<WithdrawMapper, Withdraw> i
                 Thread.startVirtualThread(() -> {
                     try {
                         MDC.put("uuid", UUID.randomUUID().toString().replaceAll("-", ""));
-                        log.info("提现ID：{} , 提现地址：{} 开始执行撤销钩子回调", withdraw.getId(), withdraw.getAddress());
                         WithdrawHookRequests.CancelReq cancelReq = WithdrawHookRequests.CancelReq.builder()
                                 .id(withdraw.getBizId())
                                 .withdrawId(withdraw.getId())
                                 .reason("CANCELLED_BY_WALLET")
                                 .build();
-                        boolean ok = withdrawLifecycleHook.onWithdrawCancelled(currentChain, cancelReq);
-                        if (ok) {
-                            withdraw.setStatus(WithdrawStatus.CANCEL.getValue());
-                            updateById(withdraw);
-                        } else {
-                            log.warn("提现ID：{} , 提现地址：{} 撤销回调未确认，将在下次周期重试", withdraw.getId(), withdraw.getAddress());
+                        if (withdrawLifecycleHook.onWithdrawCancelled(currentChain, cancelReq)) {
+                            LambdaUpdateWrapper<Withdraw> uw = new LambdaUpdateWrapper<>();
+                            uw.eq(Withdraw::getId, withdraw.getId())
+                                    .eq(Withdraw::getStatus, WithdrawStatus.WAIT_CANCEL.getValue())
+                                    .set(Withdraw::getStatus, WithdrawStatus.CANCEL.getValue());
+                            update(uw);
                         }
                     } finally {
                         MDC.remove("uuid");
@@ -270,7 +281,6 @@ public class WithdrawServiceImpl extends ServiceImpl<WithdrawMapper, Withdraw> i
         return (one != null && one.getBizId() != null) ? one.getBizId() : 0L;
     }
 
-    //bizId对应的业务是否存在
     public boolean isExistBizId(Long bizId) {
         LambdaQueryWrapper<Withdraw> queryWrapper = new LambdaQueryWrapper<>();
         queryWrapper.eq(Withdraw::getBizId, bizId).eq(Withdraw::getChainType, chainService.getChain());

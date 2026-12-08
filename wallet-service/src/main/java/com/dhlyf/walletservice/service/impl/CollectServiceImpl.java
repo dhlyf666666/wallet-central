@@ -1,8 +1,9 @@
 package com.dhlyf.walletservice.service.impl;
 
-import com.alibaba.fastjson2.JSONObject;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.dhlyf.walletdao.mybatis.mapper.AccountMapper;
 import com.dhlyf.walletdao.mybatis.mapper.AccountTransactionMapper;
 import com.dhlyf.walletdao.mybatis.mapper.CollectMapper;
 import com.dhlyf.walletdao.mybatis.orm.*;
@@ -13,8 +14,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.util.CollectionUtils;
+import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -32,163 +36,165 @@ public class CollectServiceImpl extends ServiceImpl<CollectMapper, Collect> impl
     @Autowired
     private AccountService accountService;
     @Autowired
+    private AccountMapper accountMapper;
+    @Autowired
     private AccountTransactionMapper accountTransactionMapper;
     @Autowired
+    private DepositService depositService;
+    @Autowired
     private ChainService chainService;
+    @Autowired
+    private PlatformTransactionManager transactionManager;
 
-    //冷钱包地址
     @Value("${wallet.collectAddress}")
     private String collectAddress;
 
     @Override
-    public void collectAccount(){
+    public void collectAccount() {
+        if (!StringUtils.hasText(collectAddress)) {
+            log.warn("未配置归集目标地址 wallet.collectAddress，跳过归集");
+            return;
+        }
         LambdaQueryWrapper<Coin> queryWrapper = new LambdaQueryWrapper<>();
         queryWrapper.eq(Coin::getChainType, chainService.getChain());
         List<Coin> coinList = contractService.list(queryWrapper);
-        if(coinList == null || coinList.size() == 0){
-            log.error("合约列表为空");
+        if (CollectionUtils.isEmpty(coinList)) {
             return;
         }
 
-        for(Coin coin : coinList){
-            //当前币种最小归集数量
-            BigDecimal minCollectAmount = coin.getMinCollectAmount();
-            //根据币种和最小归集数量，查询accoount表中的数据
+        TransactionTemplate requiresNewTx = new TransactionTemplate(transactionManager);
+        requiresNewTx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+
+        for (Coin coin : coinList) {
+            BigDecimal minCollectAmount = coin.getMinCollectAmount() == null ? BigDecimal.ZERO : coin.getMinCollectAmount();
             List<Account> accountList = accountService.listByCoinAndAmount(coin.getId(), minCollectAmount);
-            if(accountList == null || accountList.size() == 0){
-                log.info("币种:{} {} 无可归集账户",coin.getCoinName(), coin.getId());
+            if (CollectionUtils.isEmpty(accountList)) {
                 continue;
             }
-
-            for(Account account : accountList) {
+            for (Account snapshot : accountList) {
                 try {
-                    collectAccountOne(coin, account);
+                    requiresNewTx.executeWithoutResult(status -> collectAccountOne(coin, snapshot));
                 } catch (Exception e) {
-                    e.printStackTrace();
-                    log.error("归集账户 ID:{} error:{}", account.getId(), e.getMessage());
-                } finally {
-
+                    log.error("归集账户 ID:{} 失败并已独立回滚: {}", snapshot.getId(), e.getMessage(), e);
                 }
             }
         }
     }
 
     @Override
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void collectAccountOne(Coin coin, Account account){
-
-        BigDecimal fee = chainService.processCollectGas(coin, account);
-        if(fee == null){
-            log.error("gasfee 处理结果为Null 跳过");
+    public void collectAccountOne(Coin coin, Account snapshot) {
+        // 在独立新事务内使用 FOR UPDATE 重新锁定并读取最新余额，消除并发入账竞态
+        Account lockedAccount = accountMapper.selectByIdForUpdate(snapshot.getId());
+        if (lockedAccount == null || lockedAccount.getAddress().equalsIgnoreCase(collectAddress)) {
+            return;
+        }
+        BigDecimal minCollect = coin.getMinCollectAmount() == null ? BigDecimal.ZERO : coin.getMinCollectAmount();
+        BigDecimal balance = lockedAccount.getBalance();
+        if (balance == null || balance.compareTo(BigDecimal.ZERO) <= 0 || balance.compareTo(minCollect) < 0) {
             return;
         }
 
-        //如果是主链币
-        if(CoinType.main.name().equals(coin.getType())){
+        Address dbAddress = addressService.getByAddress(lockedAccount.getAddress());
+        if (dbAddress == null || !StringUtils.hasText(dbAddress.getPrivateKey())) {
+            log.warn("归集跳过：未找到托管地址密钥记录 address={}", lockedAccount.getAddress());
+            return;
+        }
 
-            BigDecimal balance = account.getBalance();
+        BigDecimal fee = chainService.processCollectGas(coin, lockedAccount);
+        if (fee == null || fee.compareTo(BigDecimal.ZERO) < 0) {
+            log.info("账户 {} Gas 预处理未就绪或已派发补给，等待下周期归集", lockedAccount.getAddress());
+            return;
+        }
+
+        if (CoinType.main.name().equals(coin.getType())) {
             BigDecimal collectAmount = balance.subtract(fee);
-
-            AccountTransaction accountTransaction = new AccountTransaction();
-            accountTransaction.setAccountId(account.getId());
-            accountTransaction.setCoinId(coin.getId());
-            accountTransaction.setCoinName(coin.getCoinName());
-            accountTransaction.setType(AccountTransactionType.collect.name());
-            accountTransaction.setFromAddress(account.getAddress());
-            accountTransaction.setToAddress(collectAddress);
-            accountTransaction.setAmount(collectAmount);
-            accountTransaction.setRealAmount(collectAmount);
-            accountTransaction.setFee(fee);
-            accountTransaction.setRefId(0L);
-            accountTransaction.setChainType(chainService.getChain());
-            accountService.transfer(accountTransaction);
-
-
-            Address dbAddress = addressService.getByAddress(account.getAddress());
-
-//            String hash = EthUtil.transferEthRaw(collectAddress, collectAmount,
-//                    account.getAddress(), dbAddress.getPrivateKey());
-            String hash = chainService.transfer(collectAddress, collectAmount, account.getAddress(), dbAddress.getPrivateKey());
-            log.info("充值归集trx ID:{} 上链成功，hash:{}",account.getId(), hash);
-
-            Collect collect = new Collect();
-            collect.setTransactionId(accountTransaction.getId());
-            collect.setCoinId(coin.getId());
-            collect.setCoinName(coin.getCoinName());
-            collect.setType(coin.getType());
-            collect.setContractAddress(coin.getAddress());
-            collect.setCollectFromAddress(account.getAddress());
-            collect.setCollectToAddress(collectAddress);
-            collect.setCollectAmount(collectAmount);
-            collect.setCollectHash(hash);
-            collect.setChainType(chainService.getChain());
-            save(collect);
-
-            accountTransaction.setRefId(collect.getId());
-            accountTransactionMapper.updateById(accountTransaction);
-
-        }else if(CoinType.token.name().equals(coin.getType())){
-            //获取eth余额
-            BigDecimal ethBalance = chainService.getBalance(account.getAddress());
-            //小于手续费先打手续费
-            if(ethBalance.compareTo(fee) < 0){
-                feeTransfer(account,fee);
+            if (collectAmount.compareTo(BigDecimal.ZERO) <= 0) {
+                log.warn("主链币余额 {} 不足以覆盖归集手续费 {}，跳过归集", balance, fee);
                 return;
             }
 
-            //合约转账
-            //余额
-            BigDecimal balance = account.getBalance();
-            BigDecimal collectAmount = balance.subtract(BigDecimal.ZERO);
+            // 修复账实不平漏洞：链上实际支出为 collectAmount + fee = balance，账面必须全额扣减 balance 归零
+            AccountTransaction tx = new AccountTransaction();
+            tx.setAccountId(lockedAccount.getId());
+            tx.setCoinId(coin.getId());
+            tx.setCoinName(coin.getCoinName());
+            tx.setType(AccountTransactionType.collect.name());
+            tx.setFromAddress(lockedAccount.getAddress());
+            tx.setToAddress(collectAddress);
+            tx.setAmount(balance);
+            tx.setRealAmount(collectAmount);
+            tx.setFee(fee);
+            tx.setRefId(0L);
+            tx.setChainType(chainService.getChain());
+            accountService.transfer(tx);
 
-            AccountTransaction accountTransaction = new AccountTransaction();
-            accountTransaction.setAccountId(account.getId());
-            accountTransaction.setCoinId(coin.getId());
-            accountTransaction.setCoinName(coin.getCoinName());
-            accountTransaction.setType(AccountTransactionType.collect.name());
-            accountTransaction.setFromAddress(account.getAddress());
-            accountTransaction.setToAddress(collectAddress);
-            accountTransaction.setAmount(balance);
-            accountTransaction.setRealAmount(collectAmount);
-            accountTransaction.setFee(fee);
-            accountTransaction.setRefId(0L);
-            accountTransaction.setChainType(chainService.getChain());
-            accountService.transfer(accountTransaction);
+            String hash = chainService.transfer(collectAddress, collectAmount,
+                    lockedAccount.getAddress(), dbAddress.getPrivateKey());
+            log.info("主链币归集上链成功 accountId={}, amount={}, fee={}, hash={}",
+                    lockedAccount.getId(), collectAmount, fee, hash);
 
-            Address dbAddress = addressService.getByAddress(account.getAddress());
+            saveCollectAndMarkDeposits(coin, lockedAccount, tx, collectAmount, hash);
 
-            String hash = chainService.transferToken(coin.getAddress(),coin.getCoinDecimals(),
-                    collectAddress,collectAmount, dbAddress.getAddress(), dbAddress.getPrivateKey());
-            log.info("充值归集trx ID:{} 上链成功，hash:{}",account.getId(), hash);
+        } else if (CoinType.token.name().equals(coin.getType())) {
+            BigDecimal nativeBalance = chainService.getBalance(lockedAccount.getAddress());
+            if (nativeBalance.compareTo(fee) < 0) {
+                feeTransfer(lockedAccount, fee);
+                return;
+            }
 
-            Collect collect = new Collect();
-            collect.setTransactionId(accountTransaction.getId());
-            collect.setCoinId(coin.getId());
-            collect.setCoinName(coin.getCoinName());
-            collect.setType(coin.getType());
-            collect.setContractAddress(coin.getAddress());
-            collect.setCollectFromAddress(account.getAddress());
-            collect.setCollectToAddress(collectAddress);
-            collect.setCollectAmount(account.getBalance());
-            collect.setCollectHash(hash);
-            collect.setChainType(chainService.getChain());
-            save(collect);
+            AccountTransaction tx = new AccountTransaction();
+            tx.setAccountId(lockedAccount.getId());
+            tx.setCoinId(coin.getId());
+            tx.setCoinName(coin.getCoinName());
+            tx.setType(AccountTransactionType.collect.name());
+            tx.setFromAddress(lockedAccount.getAddress());
+            tx.setToAddress(collectAddress);
+            tx.setAmount(balance);
+            tx.setRealAmount(balance);
+            tx.setFee(fee);
+            tx.setRefId(0L);
+            tx.setChainType(chainService.getChain());
+            accountService.transfer(tx);
 
-            accountTransaction.setRefId(collect.getId());
-            accountTransactionMapper.updateById(accountTransaction);
+            String hash = chainService.transferToken(coin.getAddress(), coin.getCoinDecimals(),
+                    collectAddress, balance, dbAddress.getAddress(), dbAddress.getPrivateKey());
+            log.info("代币归集上链成功 accountId={}, amount={}, hash={}", lockedAccount.getId(), balance, hash);
 
-        }else{
-            log.error("币种类型错误，coinId:{} coinType:{}",coin.getId(), coin.getType());
+            saveCollectAndMarkDeposits(coin, lockedAccount, tx, balance, hash);
         }
-
     }
 
+    private void saveCollectAndMarkDeposits(Coin coin, Account account, AccountTransaction tx,
+                                            BigDecimal collectAmount, String hash) {
+        Collect collect = new Collect();
+        collect.setTransactionId(tx.getId());
+        collect.setCoinId(coin.getId());
+        collect.setCoinName(coin.getCoinName());
+        collect.setType(coin.getType());
+        collect.setContractAddress(coin.getAddress());
+        collect.setCollectFromAddress(account.getAddress());
+        collect.setCollectToAddress(collectAddress);
+        collect.setCollectAmount(collectAmount);
+        collect.setCollectHash(hash);
+        collect.setChainType(chainService.getChain());
+        save(collect);
 
-    //热钱包打手续费
-    public String feeTransfer(Account account, BigDecimal fee){
-        log.info("账户ID {} 地址 {} 开始打手续费", account.getId(), account.getAddress());
+        tx.setRefId(collect.getId());
+        accountTransactionMapper.updateById(tx);
+
+        // 同步将该地址下对应币种的充值记录标记为已归集 (is_collect = 1)
+        LambdaUpdateWrapper<Deposit> markCollected = new LambdaUpdateWrapper<>();
+        markCollected.eq(Deposit::getChainType, chainService.getChain())
+                .eq(Deposit::getToAddress, account.getAddress())
+                .eq(Deposit::getCoinId, coin.getId())
+                .eq(Deposit::getIsCollect, 0)
+                .set(Deposit::getIsCollect, 1);
+        depositService.update(markCollected);
+    }
+
+    public String feeTransfer(Account account, BigDecimal fee) {
+        log.info("账户ID {} 地址 {} 开始由热钱包派发归集 Gas: {}", account.getId(), account.getAddress(), fee);
         String hash = chainService.transfer(account.getAddress(), fee);
-        log.info("账户ID {} 地址 {} 手续费转账成功，hash:{}", account.getId(), account.getAddress(), hash);
         FeeTransfer feeTransfer = new FeeTransfer();
         feeTransfer.setAccountId(account.getId());
         feeTransfer.setFromAddress(chainService.getHotWalletAddress());
@@ -200,5 +206,4 @@ public class CollectServiceImpl extends ServiceImpl<CollectMapper, Collect> impl
         feeTransferService.save(feeTransfer);
         return hash;
     }
-
 }

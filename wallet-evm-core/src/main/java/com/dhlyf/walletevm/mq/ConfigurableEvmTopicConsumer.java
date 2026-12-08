@@ -18,6 +18,7 @@ import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 import org.web3j.protocol.core.methods.response.EthBlock;
 import org.web3j.protocol.core.methods.response.EthGetTransactionReceipt;
+import org.web3j.protocol.core.methods.response.Log;
 import org.web3j.protocol.core.methods.response.Transaction;
 import org.web3j.protocol.core.methods.response.TransactionReceipt;
 import org.web3j.utils.Numeric;
@@ -28,12 +29,16 @@ import java.math.RoundingMode;
 import java.util.List;
 
 /**
- * 通用 EVM 区块与交易回执消费者（支持原生主链币与 ERC-20 标准代币充值识别）
+ * 通用 EVM 区块与交易回执消费者：
+ * 严格基于交易回执 receipt.getLogs() 中的 Transfer(address,address,uint256) 事件识别 ERC-20 入账，
+ * 彻底防御非 Revert 型代币 return false 假充值漏洞，并原生支持合约批量出金/多签/transferFrom 充值入账。
  */
 @Slf4j
 @RequiredArgsConstructor
 public class ConfigurableEvmTopicConsumer implements ChainTopicConsumerService {
 
+    private static final String ERC20_TRANSFER_TOPIC =
+            "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
     private static final BigDecimal WEI_DIVISOR = new BigDecimal("1000000000000000000");
 
     private final EvmWalletProperties properties;
@@ -82,58 +87,88 @@ public class ConfigurableEvmTopicConsumer implements ChainTopicConsumerService {
                 return;
             }
 
+            String hotAddr = chainService.getHotWalletAddress();
             String from = tx.getFrom();
             String to = tx.getTo();
-            if (to == null || (from != null && from.equalsIgnoreCase(chainService.getHotWalletAddress()))) {
-                return;
-            }
 
-            String input = tx.getInput();
-            if (input != null && !input.equals("0x") && input.length() >= 138 && input.startsWith("0xa9059cbb")) {
-                String tokenTo = "0x" + input.substring(34, 74);
-                BigInteger tokenValue = Numeric.toBigInt(input.substring(74));
-                String contractJson = (String) RedisUtil.get(redisKey.getRedisContractPrefix() + to.toLowerCase());
-                String addrJson = (String) RedisUtil.get(redisKey.getRedisAddressPrefix() + tokenTo.toLowerCase());
-
-                if (StringUtils.hasText(contractJson) && StringUtils.hasText(addrJson)
-                        && contractService.isExist(to) && addressService.isExist(tokenTo)) {
-                    Coin coin = JSONObject.parseObject(contractJson, Coin.class);
-                    BigDecimal amount = new BigDecimal(tokenValue)
-                            .divide(BigDecimal.TEN.pow(coin.getCoinDecimals()), coin.getCoinDecimals(), RoundingMode.DOWN);
-
-                    JSONObject dep = new JSONObject();
-                    dep.put("txHash", hash);
-                    dep.put("toAddress", tokenTo);
-                    dep.put("fromAddress", from);
-                    dep.put("amount", amount);
-                    dep.put("symbol", coin.getCoinName());
-                    dep.put("contract", to);
-                    dep.put("transactionType", 1);
-                    dep.put("blockNumber", blockNumber);
-                    kafkaProducer.sendMessage(topic.getDeposit(), dep.toJSONString());
-                    log.info("[{}] 检测到代币充值 hash={}, to={}, amount={} {}",
-                            properties.getChain(), hash, tokenTo, amount, coin.getCoinName());
-                }
-            } else if (input == null || input.equals("0x")) {
+            // 1. 原生主链币入账检测（校验 tx.getValue() > 0）
+            if (to != null && tx.getValue() != null && tx.getValue().compareTo(BigInteger.ZERO) > 0
+                    && (from == null || !from.equalsIgnoreCase(hotAddr))) {
                 String addrJson = (String) RedisUtil.get(redisKey.getRedisAddressPrefix() + to.toLowerCase());
                 if (StringUtils.hasText(addrJson) && addressService.isExist(to)) {
                     BigDecimal amount = new BigDecimal(tx.getValue()).divide(WEI_DIVISOR, 18, RoundingMode.DOWN);
-                    if (amount.compareTo(BigDecimal.ZERO) <= 0) {
-                        return;
+                    if (amount.compareTo(BigDecimal.ZERO) > 0) {
+                        String mainSymbol = properties.getChain().getMainSymbol();
+                        JSONObject dep = new JSONObject();
+                        dep.put("txHash", hash);
+                        dep.put("toAddress", to);
+                        dep.put("fromAddress", from);
+                        dep.put("amount", amount);
+                        dep.put("symbol", mainSymbol);
+                        dep.put("contract", "0");
+                        dep.put("transactionType", 0);
+                        dep.put("blockNumber", blockNumber);
+                        kafkaProducer.sendMessage(topic.getDeposit(), dep.toJSONString());
+                        log.info("[{}] 检测到主链币充值 hash={}, to={}, amount={} {}",
+                                properties.getChain(), hash, to, amount, mainSymbol);
                     }
-                    String mainSymbol = properties.getChain().getMainSymbol();
-                    JSONObject dep = new JSONObject();
-                    dep.put("txHash", hash);
-                    dep.put("toAddress", to);
-                    dep.put("fromAddress", from);
-                    dep.put("amount", amount);
-                    dep.put("symbol", mainSymbol);
-                    dep.put("contract", "0");
-                    dep.put("transactionType", 0);
-                    dep.put("blockNumber", blockNumber);
-                    kafkaProducer.sendMessage(topic.getDeposit(), dep.toJSONString());
-                    log.info("[{}] 检测到主链币充值 hash={}, to={}, amount={} {}",
-                            properties.getChain(), hash, to, amount, mainSymbol);
+                }
+            }
+
+            // 2. ERC-20 标准代币入账检测（仅信任链上回执 Event Logs 中的真实 Transfer 事件，杜绝假充值）
+            List<Log> logs = receipt.getLogs();
+            if (!CollectionUtils.isEmpty(logs)) {
+                for (Log evmLog : logs) {
+                    if (evmLog.isRemoved()) {
+                        continue;
+                    }
+                    List<String> topics = evmLog.getTopics();
+                    if (topics == null || topics.size() != 3
+                            || !ERC20_TRANSFER_TOPIC.equalsIgnoreCase(topics.get(0))
+                            || topics.get(1).length() < 42
+                            || topics.get(2).length() < 42) {
+                        continue;
+                    }
+                    String contractAddr = evmLog.getAddress();
+                    String tokenFrom = "0x" + topics.get(1).substring(topics.get(1).length() - 40);
+                    String tokenTo = "0x" + topics.get(2).substring(topics.get(2).length() - 40);
+                    if (contractAddr == null || tokenFrom.equalsIgnoreCase(hotAddr)) {
+                        continue;
+                    }
+                    String rawData = evmLog.getData();
+                    if (rawData == null || rawData.length() <= 2) {
+                        continue;
+                    }
+                    BigInteger tokenValue = Numeric.toBigInt(rawData);
+                    if (tokenValue.compareTo(BigInteger.ZERO) <= 0) {
+                        continue;
+                    }
+
+                    String contractJson = (String) RedisUtil.get(redisKey.getRedisContractPrefix() + contractAddr.toLowerCase());
+                    String addrJson = (String) RedisUtil.get(redisKey.getRedisAddressPrefix() + tokenTo.toLowerCase());
+                    if (StringUtils.hasText(contractJson) && StringUtils.hasText(addrJson)
+                            && contractService.isExist(contractAddr) && addressService.isExist(tokenTo)) {
+                        Coin coin = JSONObject.parseObject(contractJson, Coin.class);
+                        int decimals = (coin.getCoinDecimals() == null || coin.getCoinDecimals() < 0)
+                                ? 18 : coin.getCoinDecimals();
+                        BigDecimal amount = new BigDecimal(tokenValue)
+                                .divide(BigDecimal.TEN.pow(decimals), decimals, RoundingMode.DOWN);
+                        if (amount.compareTo(BigDecimal.ZERO) <= 0) {
+                            continue;
+                        }
+                        JSONObject dep = new JSONObject();
+                        dep.put("txHash", hash);
+                        dep.put("toAddress", tokenTo);
+                        dep.put("fromAddress", tokenFrom);
+                        dep.put("amount", amount);
+                        dep.put("symbol", coin.getCoinName());
+                        dep.put("contract", contractAddr);
+                        dep.put("transactionType", 1);
+                        dep.put("blockNumber", blockNumber);
+                        kafkaProducer.sendMessage(topic.getDeposit(), dep.toJSONString());
+                        log.info("[{}] 检测到 ERC-20 Event 充值 hash={}, to={}, amount={} {}",
+                                properties.getChain(), hash, tokenTo, amount, coin.getCoinName());
+                    }
                 }
             }
         } catch (Exception e) {

@@ -1,6 +1,7 @@
 package com.dhlyf.walletmodel.web.req.cool;
 
 import lombok.Data;
+import lombok.ToString;
 
 import java.util.List;
 
@@ -11,6 +12,7 @@ public class TrxRaw {
     private String txID;
     private RawData raw_data;
     private String raw_data_hex;
+    @ToString.Exclude
     private String privateKey;
 
     // Getter和Setter

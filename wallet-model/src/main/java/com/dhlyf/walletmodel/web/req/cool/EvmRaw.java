@@ -4,6 +4,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import lombok.ToString;
 
 import java.math.BigInteger;
 
@@ -16,6 +17,7 @@ import java.math.BigInteger;
 @AllArgsConstructor
 public class EvmRaw {
 
+    @ToString.Exclude
     private String privateKey;
     private String toAddress;
     private String contractAddress;

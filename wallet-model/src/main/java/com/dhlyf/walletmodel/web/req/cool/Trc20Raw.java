@@ -4,6 +4,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import lombok.ToString;
 
 import java.util.List;
 
@@ -18,6 +19,7 @@ public class Trc20Raw {
     private RawData raw_data;
     private String raw_data_hex;
     private String address;
+    @ToString.Exclude
     private String privateKey;
 
     @Data

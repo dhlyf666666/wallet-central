@@ -7,12 +7,17 @@ import com.alibaba.fastjson2.JSONWriter;
 import com.dhlyf.walletmodel.common.Chain;
 
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.Locale;
 import java.util.UUID;
 
 /**
- * 钱包钩子签名与验签工具（替代原 com.dhlfy.financerpcclient.ParamUtil）
+ * 钱包钩子签名与验签工具（采用恒定时间比较防止时序侧信道攻击，并校验时间戳防重放窗口）
  */
 public final class HookSignUtil {
+
+    /** 默认允许的最大 Webhook 时间窗口偏移（5 分钟） */
+    public static final long DEFAULT_MAX_SKEW_MS = 5 * 60 * 1000L;
 
     private HookSignUtil() {
     }
@@ -35,7 +40,14 @@ public final class HookSignUtil {
     }
 
     public static boolean verify(HookEnvelope<?> envelope, String secret) {
+        return verify(envelope, secret, DEFAULT_MAX_SKEW_MS);
+    }
+
+    public static boolean verify(HookEnvelope<?> envelope, String secret, long maxSkewMs) {
         if (envelope == null || envelope.getSign() == null || envelope.getTimestamp() == null) {
+            return false;
+        }
+        if (maxSkewMs > 0 && Math.abs(System.currentTimeMillis() - envelope.getTimestamp()) > maxSkewMs) {
             return false;
         }
         String expected = computeSign(
@@ -47,7 +59,9 @@ public final class HookSignUtil {
                 envelope.getData(),
                 secret == null ? "" : secret
         );
-        return expected.equalsIgnoreCase(envelope.getSign());
+        byte[] expectedBytes = expected.toLowerCase(Locale.ROOT).getBytes(StandardCharsets.UTF_8);
+        byte[] actualBytes = envelope.getSign().trim().toLowerCase(Locale.ROOT).getBytes(StandardCharsets.UTF_8);
+        return MessageDigest.isEqual(expectedBytes, actualBytes);
     }
 
     public static String computeSign(String appId, Chain chain, String eventType,

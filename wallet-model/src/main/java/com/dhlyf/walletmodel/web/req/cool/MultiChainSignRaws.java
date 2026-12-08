@@ -4,6 +4,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import lombok.ToString;
 
 /**
  * Sui / Aptos / TON / XRP / UTXO (LTC, DOGE) 多链冷钱包待签交易参数集合
@@ -18,6 +19,7 @@ public final class MultiChainSignRaws {
     @NoArgsConstructor
     @AllArgsConstructor
     public static class SuiRaw {
+        @ToString.Exclude
         private String privateKey;
         /** Sui RPC 构建出的未签名 BCS TransactionData (Base64) */
         private String txBytesBase64;
@@ -28,6 +30,7 @@ public final class MultiChainSignRaws {
     @NoArgsConstructor
     @AllArgsConstructor
     public static class AptRaw {
+        @ToString.Exclude
         private String privateKey;
         /** Aptos encode_submission 返回的待签字节 (0x Hex) */
         private String signingMessageHex;
@@ -38,6 +41,7 @@ public final class MultiChainSignRaws {
     @NoArgsConstructor
     @AllArgsConstructor
     public static class TonRaw {
+        @ToString.Exclude
         private String privateKey;
         private String fromAddress;
         private String toAddress;
@@ -54,6 +58,7 @@ public final class MultiChainSignRaws {
     @NoArgsConstructor
     @AllArgsConstructor
     public static class XrpRaw {
+        @ToString.Exclude
         private String privateKey;
         private String fromAddress;
         private String toAddress;
@@ -71,6 +76,7 @@ public final class MultiChainSignRaws {
     @AllArgsConstructor
     public static class UtxoRaw {
         private String chain;
+        @ToString.Exclude
         private String privateKey;
         private String fromAddress;
         private String toAddress;

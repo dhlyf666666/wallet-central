@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS `account` (
     `ctime` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     `mtime` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     PRIMARY KEY (`id`),
-    KEY `idx_coin_addr` (`coin_id`, `address`)
+    UNIQUE KEY `uk_coin_addr` (`coin_id`, `address`)
 ) ENGINE=InnoDB AUTO_INCREMENT=1 DEFAULT CHARSET=utf8mb4 COMMENT='钱包账户表';
 
 CREATE TABLE IF NOT EXISTS `account_transaction` (
@@ -94,7 +94,7 @@ CREATE TABLE IF NOT EXISTS `deposit` (
     `ctime` timestamp NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     `mtime` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     PRIMARY KEY (`id`),
-    UNIQUE KEY `hash` (`hash`)
+    UNIQUE KEY `uk_deposit_tx_receiver` (`chain_type`(32), `hash`(128), `to_address`(128), `contract`(128))
 ) ENGINE=InnoDB AUTO_INCREMENT=1 DEFAULT CHARSET=utf8mb4 COMMENT='存款信息表';
 
 CREATE TABLE IF NOT EXISTS `fee_transfer` (

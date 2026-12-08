@@ -31,6 +31,7 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 @RestController
 @RequestMapping("/mock-evm-rpc")
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "cold.sandbox.enabled", havingValue = "true", matchIfMissing = true)
 @Slf4j
 public class MockEvmRpcController {
 
@@ -244,7 +245,29 @@ public class MockEvmRpcController {
             j.put("cumulativeGasUsed", Numeric.encodeQuantity(BigInteger.valueOf(21000)));
             j.put("gasUsed", Numeric.encodeQuantity(BigInteger.valueOf(21000)));
             j.put("status", "0x1");
-            j.put("logs", new JSONArray());
+            JSONArray logs = new JSONArray();
+            if (input != null && input.length() >= 138 && input.startsWith("0xa9059cbb") && to != null && from != null) {
+                JSONObject logObj = new JSONObject();
+                logObj.put("removed", false);
+                logObj.put("logIndex", "0x0");
+                logObj.put("transactionIndex", "0x0");
+                logObj.put("transactionHash", hash);
+                logObj.put("blockHash", Hash.sha3String("block:" + blockNumber));
+                logObj.put("blockNumber", Numeric.encodeQuantity(BigInteger.valueOf(blockNumber)));
+                logObj.put("address", to);
+                String cleanFrom = Numeric.cleanHexPrefix(from).toLowerCase();
+                String topicFrom = "0x" + "0".repeat(Math.max(0, 64 - cleanFrom.length())) + cleanFrom;
+                String topicTo = "0x" + input.substring(10, 74).toLowerCase();
+                String dataHex = "0x" + input.substring(74, 138).toLowerCase();
+                logObj.put("topics", List.of(
+                        "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",
+                        topicFrom,
+                        topicTo
+                ));
+                logObj.put("data", dataHex);
+                logs.add(logObj);
+            }
+            j.put("logs", logs);
             return j;
         }
     }

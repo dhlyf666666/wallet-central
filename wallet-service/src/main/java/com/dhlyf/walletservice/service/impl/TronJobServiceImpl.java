@@ -77,6 +77,7 @@ public class TronJobServiceImpl implements TronJobService {
         if (!CollectionUtils.isEmpty(list)) {
             for (Address address : list) {
                 String addr = address.getAddress();
+                address.setPrivateKey(null);
                 String json = JSONObject.toJSONString(address);
                 RedisUtil.set(redisKey.getRedisAddressPrefix() + addr, json);
                 RedisUtil.set(redisKey.getRedisAddressPrefix() + addr.toLowerCase(), json);

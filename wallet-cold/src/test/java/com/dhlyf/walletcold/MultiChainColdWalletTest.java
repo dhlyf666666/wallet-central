@@ -69,6 +69,43 @@ class MultiChainColdWalletTest {
         ReflectionTestUtils.setField(signController, "opChainId", 10L);
         ReflectionTestUtils.setField(signController, "baseChainId", 8453L);
         ReflectionTestUtils.setField(signController, "avaxChainId", 43114L);
+        ReflectionTestUtils.setField(signController, "coldAdminToken", "unit-test-admin-token");
+    }
+
+    @Test
+    void testSecurityDefensesVaultGcmAntiReplayAndUnlockAuth() throws Exception {
+        // 1. /cold/vault/unlock 未授权拦截与合法令牌放行
+        CommonResult<Boolean> denied = signController.unlockVault(null, java.util.Map.of("masterSecret", "hacked"));
+        assertEquals(403, denied.getCode());
+        CommonResult<Boolean> wrongToken = signController.unlockVault("bad-token", java.util.Map.of("masterSecret", "hacked"));
+        assertEquals(403, wrongToken.getCode());
+        CommonResult<Boolean> allowed = signController.unlockVault("unit-test-admin-token", java.util.Map.of("masterSecret", "unit-test-master-secret"));
+        assertEquals(0, allowed.getCode());
+
+        // 2. AES-256-GCM 随机 IV 语义安全与密文篡改完整性校验
+        var ethPair = ColdAddressController.generateKeyPair(Chain.ETH);
+        String c1 = vault.encryptPrivateKey(ethPair.privateKeyHex());
+        String c2 = vault.encryptPrivateKey(ethPair.privateKeyHex());
+        assertTrue(c1.startsWith("AESGCM:"));
+        assertNotEquals(c1, c2, "AES-256-GCM must use unique random IV per encryption");
+        assertEquals(ethPair.privateKeyHex(), vault.decryptPrivateKey(c1));
+        String tampered = c1.substring(0, c1.length() - 4) + (c1.endsWith("AAAA") ? "BBBB" : "AAAA");
+        assertThrows(SecurityException.class, () -> vault.decryptPrivateKey(tampered));
+
+        // 3. 双层 RSA 冷签请求防重放拦截 (Nonce Anti-Replay)
+        EvmRaw raw = EvmRaw.builder()
+                .type(0)
+                .chainId(1L)
+                .nonce(BigInteger.ZERO)
+                .gasPrice(BigInteger.valueOf(1_000_000_000L))
+                .gasLimit(BigInteger.valueOf(21_000L))
+                .toAddress(ethPair.address())
+                .value(BigInteger.valueOf(1000L))
+                .privateKey(c1)
+                .build();
+        var signedReq = CoolWalletFormatParam.formatParma(raw, Chain.ETH);
+        assertEquals(0, signController.signEth(signedReq).getCode());
+        assertThrows(SecurityException.class, () -> signController.signEth(signedReq));
     }
 
     @Test
@@ -80,7 +117,7 @@ class MultiChainColdWalletTest {
             assertNotNull(pair.privateKeyHex(), "PrivateKey null for " + chain);
 
             String encrypted = vault.encryptPrivateKey(pair.privateKeyHex());
-            assertTrue(encrypted.startsWith("AES:"));
+            assertTrue(encrypted.startsWith("AESGCM:"));
             assertEquals(pair.privateKeyHex(), vault.decryptPrivateKey(encrypted));
 
             switch (chain) {

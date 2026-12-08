@@ -14,6 +14,7 @@ import com.dhlyf.walletservice.service.ChainService;
 import com.dhlyf.walletservice.service.ContractService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,55 +30,54 @@ public class AccountServiceImpl extends ServiceImpl<AccountMapper, Account> impl
     @Autowired
     private AccountTransactionMapper accountTransactionMapper;
     @Autowired
+    @org.springframework.context.annotation.Lazy
     private ChainService chainService;
     @Autowired
     private ContractService contractService;
 
-
-    //转账
     @Transactional
     @Override
     public void transfer(AccountTransaction accountTransaction) {
-        // 使用 FOR UPDATE 锁定账户
         Account account = accountMapper.selectByIdForUpdate(accountTransaction.getAccountId());
+        if (account == null) {
+            throw new WalletException.Builder()
+                    .code(WalletResult.UNKNOWN_ERROR.getCode())
+                    .msg("Account not found: " + accountTransaction.getAccountId())
+                    .build();
+        }
 
-        // 判断转账数量是否合法
-        if (accountTransaction.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
-            log.error("转账数量不合法:{}",accountTransaction.getAmount().stripTrailingZeros().toPlainString());
+        if (accountTransaction.getAmount() == null || accountTransaction.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
+            log.error("转账数量不合法:{}", accountTransaction.getAmount());
             throw new WalletException.Builder()
                     .code(WalletResult.UNKNOWN_ERROR.getCode())
                     .msg(WalletResult.UNKNOWN_ERROR.getMessage())
                     .build();
         }
 
-        // 如果流水类型是归集，余额要大于归集数量
-        if (accountTransaction.getType().equals(AccountTransactionType.collect.name())) {
+        if (AccountTransactionType.collect.name().equals(accountTransaction.getType())) {
             if (account.getBalance().compareTo(accountTransaction.getAmount()) < 0) {
-                log.error("余额不足 余额 {} 转账数量 {}",account.getBalance().stripTrailingZeros().toPlainString(),accountTransaction.getAmount().stripTrailingZeros().toPlainString());
+                log.error("余额不足 余额 {} 扣减数量 {}",
+                        account.getBalance().stripTrailingZeros().toPlainString(),
+                        accountTransaction.getAmount().stripTrailingZeros().toPlainString());
                 throw new WalletException.Builder()
                         .code(WalletResult.UNKNOWN_ERROR.getCode())
                         .msg(WalletResult.UNKNOWN_ERROR.getMessage())
                         .build();
             }
-        }
-
-        // 更新余额
-        if (accountTransaction.getType().equals(AccountTransactionType.collect.name())) {
             account.setBalance(account.getBalance().subtract(accountTransaction.getAmount()));
-        } else if (accountTransaction.getType().equals(AccountTransactionType.deposit.name())) {
+        } else if (AccountTransactionType.deposit.name().equals(accountTransaction.getType())) {
             account.setBalance(account.getBalance().add(accountTransaction.getAmount()));
         } else {
-            log.error("交易类型不合法");
+            log.error("交易类型不合法: {}", accountTransaction.getType());
             throw new WalletException.Builder()
                     .code(WalletResult.UNKNOWN_ERROR.getCode())
                     .msg(WalletResult.UNKNOWN_ERROR.getMessage())
                     .build();
         }
 
-        // 更新账户余额
         int updateResult = accountMapper.updateById(account);
         if (updateResult != 1) {
-            log.error("更新账户余额失败 {} ",updateResult);
+            log.error("更新账户余额失败 {}", updateResult);
             throw new WalletException.Builder()
                     .code(WalletResult.UNKNOWN_ERROR.getCode())
                     .msg(WalletResult.UNKNOWN_ERROR.getMessage())
@@ -87,19 +87,28 @@ public class AccountServiceImpl extends ServiceImpl<AccountMapper, Account> impl
         accountTransactionMapper.insert(accountTransaction);
     }
 
-
-    //查询一个账户 不存在创建账户
     @Override
     public Account getAccount(Long coinId, String address) {
-        Account account = this.lambdaQuery().eq(Account::getCoinId, coinId).eq(Account::getAddress, address).one();
+        Account account = this.lambdaQuery()
+                .eq(Account::getCoinId, coinId)
+                .eq(Account::getAddress, address)
+                .last("LIMIT 1")
+                .one();
         if (account == null) {
             Coin coin = contractService.getById(coinId);
-            account = this.createAccount(coinId, address, coin.getCoinName());
+            try {
+                account = this.createAccount(coinId, address, coin != null ? coin.getCoinName() : "");
+            } catch (DuplicateKeyException e) {
+                account = this.lambdaQuery()
+                        .eq(Account::getCoinId, coinId)
+                        .eq(Account::getAddress, address)
+                        .last("LIMIT 1")
+                        .one();
+            }
         }
         return account;
     }
 
-    //创建一个账户
     @Override
     public Account createAccount(Long coinId, String address, String coinName) {
         Account account = new Account();
@@ -116,6 +125,4 @@ public class AccountServiceImpl extends ServiceImpl<AccountMapper, Account> impl
     public List<Account> listByCoinAndAmount(Long id, BigDecimal minCollectAmount) {
         return this.lambdaQuery().eq(Account::getCoinId, id).ge(Account::getBalance, minCollectAmount).list();
     }
-
-
 }

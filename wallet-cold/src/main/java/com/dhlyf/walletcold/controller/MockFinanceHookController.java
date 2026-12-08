@@ -27,6 +27,7 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 @RestController
 @RequestMapping("/mock-finance")
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "cold.sandbox.enabled", havingValue = "true", matchIfMissing = true)
 @Slf4j
 public class MockFinanceHookController {
 

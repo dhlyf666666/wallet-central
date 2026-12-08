@@ -19,182 +19,167 @@ import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 import org.web3j.protocol.core.methods.response.EthBlock;
 import org.web3j.protocol.core.methods.response.EthGetTransactionReceipt;
+import org.web3j.protocol.core.methods.response.Log;
 import org.web3j.protocol.core.methods.response.Transaction;
 import org.web3j.protocol.core.methods.response.TransactionReceipt;
 import org.web3j.utils.Numeric;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.math.RoundingMode;
 import java.util.List;
 import java.util.UUID;
 
-
 @Component
 @Slf4j
-public class ETHChainTopicConsumer implements ChainTopicConsumerService{
+public class ETHChainTopicConsumer implements ChainTopicConsumerService {
+
+    private static final String BEP20_TRANSFER_TOPIC =
+            "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
+    private static final BigDecimal WEI_DIVISOR = new BigDecimal("1000000000000000000");
 
     @Autowired
     private KafkaProducer kafkaProducer;
     @Autowired
-    ContractService contractService;
+    private ContractService contractService;
     @Autowired
-    AddressService addressService;
+    private AddressService addressService;
     @Autowired
-    Topic topic;
+    private Topic topic;
     @Autowired
-    RedisKey redisKey;
+    private RedisKey redisKey;
 
-//    @KafkaListener(topics = Topic.BLOCK_NUMBER, groupId = "eth-group")
+    @Override
     public void Topic_BLOCK_NUMBER(ConsumerRecord<String, String> consumerRecord) {
         MDC.put("logFileName", "block_number");
-        MDC.put("uuid", UUID.randomUUID().toString().replaceAll("-", ""));
+        MDC.put("uuid", UUID.randomUUID().toString().replace("-", ""));
         String message = consumerRecord.value();
-        try{
+        try {
             long blockNumber = Long.parseLong(message);
             List<EthBlock.TransactionResult> transactionResults = EthUtil.transactionResult(blockNumber);
-
-
-            if(!CollectionUtils.isEmpty(transactionResults)){
+            if (!CollectionUtils.isEmpty(transactionResults)) {
                 log.info("块 {} 中交易数量 {}", blockNumber, transactionResults.size());
-                for(EthBlock.TransactionResult transactionResult : transactionResults){
+                for (EthBlock.TransactionResult transactionResult : transactionResults) {
                     EthBlock.TransactionObject transaction = (EthBlock.TransactionObject) transactionResult.get();
                     JSONObject jsonObject = new JSONObject();
                     jsonObject.put("hash", transaction.getHash());
                     jsonObject.put("blockNumber", blockNumber);
                     kafkaProducer.sendMessage(topic.getTx(), jsonObject.toString());
                 }
-            }else{
-                log.warn("块 {} 中不存在交易",blockNumber);
             }
-
-        }catch (Exception e){
-            log.error("{} 处理块高异常", message);
-            e.printStackTrace();
+        } catch (Exception e) {
+            log.error("{} 处理块高异常", message, e);
             throw e;
-        }finally {
+        } finally {
             MDC.remove("logFileName");
             MDC.remove("uuid");
         }
     }
 
-
-//    @KafkaListener(topics = Topic.TX, groupId = "eth-group")
+    @Override
     public void Topic_TX(ConsumerRecord<String, String> consumerRecord) {
         MDC.put("logFileName", "tx");
-        MDC.put("uuid", UUID.randomUUID().toString().replaceAll("-", ""));
+        MDC.put("uuid", UUID.randomUUID().toString().replace("-", ""));
         String message = consumerRecord.value();
-        try{
-            log.info("开始处理交易数据 message:{}", message);
+        try {
             JSONObject mqObject = JSONObject.parseObject(message);
             String hash = mqObject.getString("hash");
-            long blockNumber = mqObject.getLong("blockNumber");
+            long blockNumber = mqObject.getLongValue("blockNumber");
 
-            // 通过交易ID获取Transaction
             Transaction transaction = EthUtil.getTransactionByHash(hash);
             EthGetTransactionReceipt transactionReceipt = EthUtil.ethGetTransactionReceipt(hash);
-
-            if (transactionReceipt.getTransactionReceipt().isPresent()) {
-                TransactionReceipt receipt = transactionReceipt.getTransactionReceipt().get();
-                if ("0x1".equals(receipt.getStatus())) { // 确认交易成功
-
-                    String from = transaction.getFrom();
-                    String to = transaction.getTo();
-                    BigInteger value = transaction.getValue();
-
-                    if(from.equalsIgnoreCase(EthUtil.getHotWalletAddress())){
-                        log.warn("交易ID：{} 是热钱包地址，不处理", hash);
-                        return;
-                    }
-
-                    // 检查是否为普通ETH转账
-                    if (!transaction.getInput().equals("0x")) {
-                        // 分析input数据判断是否为ERC20交易
-                        if (transaction.getInput().length() >= 138 && transaction.getInput().substring(0, 10).equals("0xa9059cbb")) {
-                            // 是ERC20代币的转账交易
-                            String tokenTo = "0x" + transaction.getInput().substring(34, 74);
-                            BigInteger tokenValue = Numeric.toBigInt(transaction.getInput().substring(74));
-
-
-                            String contractAddress = to;
-                            //redis看下合约和地址是否存在
-                            String contractKey = (String) RedisUtil.get(redisKey.getRedisContractPrefix() + contractAddress);
-                            String toAddressKey = (String)RedisUtil.get(redisKey.getRedisAddressPrefix() + tokenTo);
-
-                            if(StringUtils.hasText(contractKey) && StringUtils.hasText(toAddressKey)) {
-
-                                //缓存中有合约有地址，再去库里确认一下
-                                boolean contractExist = contractService.isExist(contractAddress);
-                                boolean addressExist = addressService.isExist(tokenTo);
-                                if (!contractExist || !addressExist) {
-                                    log.warn("交易ID：{} 合约：{} 地址：{} 在库里不存在 合约存在：{} 地址存在：{}", hash, contractAddress, to, contractExist, addressExist);
-                                    return;
-                                }
-                                Coin coin = JSONObject.parseObject(contractKey,Coin.class);
-                                BigDecimal readableTokenValue = new BigDecimal(tokenValue).divide(new BigDecimal(10).pow(coin.getCoinDecimals()));
-
-                                // 构建JSON对象
-                                JSONObject jsonObject = new JSONObject();
-                                jsonObject.put("txHash", hash);
-                                jsonObject.put("toAddress", tokenTo);
-                                jsonObject.put("fromAddress", from);
-                                jsonObject.put("amount", readableTokenValue);
-                                jsonObject.put("symbol", coin.getCoinName());
-                                jsonObject.put("contract", contractAddress);
-                                jsonObject.put("transactionType", 1);
-                                jsonObject.put("blockNumber", blockNumber);
-
-                                kafkaProducer.sendMessage(topic.getDeposit(), jsonObject.toString());
-
-                                log.info("交易ID：{} 类型：{}\t到账地址：{}\t金额：{}", hash, "TRC20", tokenTo, readableTokenValue);
-                            }else{
-                                log.warn("交易ID：{} 地址：{} 不存在 {} 合约：{} 不存在 {}", hash, tokenTo, StringUtils.hasText(toAddressKey), contractAddress, StringUtils.hasText(contractKey));
-                            }
-
-                        }else{
-                            log.error("交易不是erc20转账 跳过:{} ", hash);
-                        }
-                    } else {
-
-                        String toAddressKey = (String)RedisUtil.get(redisKey.getRedisAddressPrefix() + to);
-
-
-                        if(StringUtils.hasText(toAddressKey)) {
-
-                            boolean addressExist = addressService.isExist(to);
-                            if (!addressExist) {
-                                log.warn("交易ID：{} 地址：{} 在库里不存在 ", hash, to);
-                                return;
-                            }
-
-                            BigDecimal valueEth = new BigDecimal(value).divide(new BigDecimal("1000000000000000000"));
-
-                            // 构建JSON对象
-                            JSONObject jsonObject = new JSONObject();
-                            jsonObject.put("txHash", hash);
-                            jsonObject.put("toAddress", to);
-                            jsonObject.put("fromAddress", from);
-                            jsonObject.put("amount", valueEth);
-                            jsonObject.put("symbol", "BNB");
-                            jsonObject.put("contract", "0");
-                            jsonObject.put("transactionType", 0);
-                            jsonObject.put("blockNumber", blockNumber);
-
-
-                            kafkaProducer.sendMessage(topic.getDeposit(), jsonObject.toString());
-                            log.info("交易ID：{} 类型：{} 到账地址：{} 金额：{}", hash, "BNB", to, valueEth);
-                        }else{
-                            log.warn("交易ID：{} 地址：{} 不存在", hash, to);
-                        }
-
-                    }
-                }else{
-                    log.warn(" \"0x1\".equals(receipt.getStatus()) 交易ID：{} 未确认", hash);
-                }
-            }else{
-                log.warn(" transactionReceipt.getTransactionReceipt().isPresent() 交易ID：{} 未确认", hash);
+            if (transaction == null || transactionReceipt.getTransactionReceipt().isEmpty()) {
+                return;
+            }
+            TransactionReceipt receipt = transactionReceipt.getTransactionReceipt().get();
+            if (!"0x1".equals(receipt.getStatus())) {
+                return;
             }
 
-        }finally {
+            String hotAddr = EthUtil.getHotWalletAddress();
+            String from = transaction.getFrom();
+            String to = transaction.getTo();
+            BigInteger value = transaction.getValue();
+
+            // 1. 原生 BNB 转账识别
+            if (to != null && value != null && value.compareTo(BigInteger.ZERO) > 0
+                    && (from == null || !from.equalsIgnoreCase(hotAddr))) {
+                String toAddressKey = (String) RedisUtil.get(redisKey.getRedisAddressPrefix() + to.toLowerCase());
+                if (StringUtils.hasText(toAddressKey) && addressService.isExist(to)) {
+                    BigDecimal valueBnb = new BigDecimal(value).divide(WEI_DIVISOR, 18, RoundingMode.DOWN);
+                    if (valueBnb.compareTo(BigDecimal.ZERO) > 0) {
+                        JSONObject jsonObject = new JSONObject();
+                        jsonObject.put("txHash", hash);
+                        jsonObject.put("toAddress", to);
+                        jsonObject.put("fromAddress", from);
+                        jsonObject.put("amount", valueBnb);
+                        jsonObject.put("symbol", "BNB");
+                        jsonObject.put("contract", "0");
+                        jsonObject.put("transactionType", 0);
+                        jsonObject.put("blockNumber", blockNumber);
+                        kafkaProducer.sendMessage(topic.getDeposit(), jsonObject.toString());
+                        log.info("[BNB] 检测到 BNB 充值 hash={}, to={}, amount={}", hash, to, valueBnb);
+                    }
+                }
+            }
+
+            // 2. BEP-20 代币充值识别：严格解析回执 Logs 中的 Transfer 事件，防御 return false 假充值漏洞
+            List<Log> logs = receipt.getLogs();
+            if (!CollectionUtils.isEmpty(logs)) {
+                for (Log evmLog : logs) {
+                    if (evmLog.isRemoved()) {
+                        continue;
+                    }
+                    List<String> topics = evmLog.getTopics();
+                    if (topics == null || topics.size() != 3
+                            || !BEP20_TRANSFER_TOPIC.equalsIgnoreCase(topics.get(0))
+                            || topics.get(1).length() < 42
+                            || topics.get(2).length() < 42) {
+                        continue;
+                    }
+                    String contractAddress = evmLog.getAddress();
+                    String tokenFrom = "0x" + topics.get(1).substring(topics.get(1).length() - 40);
+                    String tokenTo = "0x" + topics.get(2).substring(topics.get(2).length() - 40);
+                    if (contractAddress == null || tokenFrom.equalsIgnoreCase(hotAddr)) {
+                        continue;
+                    }
+                    String rawData = evmLog.getData();
+                    if (rawData == null || rawData.length() <= 2) {
+                        continue;
+                    }
+                    BigInteger tokenValue = Numeric.toBigInt(rawData);
+                    if (tokenValue.compareTo(BigInteger.ZERO) <= 0) {
+                        continue;
+                    }
+
+                    String contractKey = (String) RedisUtil.get(redisKey.getRedisContractPrefix() + contractAddress.toLowerCase());
+                    String toAddressKey = (String) RedisUtil.get(redisKey.getRedisAddressPrefix() + tokenTo.toLowerCase());
+                    if (StringUtils.hasText(contractKey) && StringUtils.hasText(toAddressKey)
+                            && contractService.isExist(contractAddress) && addressService.isExist(tokenTo)) {
+                        Coin coin = JSONObject.parseObject(contractKey, Coin.class);
+                        int decimals = (coin.getCoinDecimals() == null || coin.getCoinDecimals() < 0)
+                                ? 18 : coin.getCoinDecimals();
+                        BigDecimal readableTokenValue = new BigDecimal(tokenValue)
+                                .divide(BigDecimal.TEN.pow(decimals), decimals, RoundingMode.DOWN);
+                        if (readableTokenValue.compareTo(BigDecimal.ZERO) <= 0) {
+                            continue;
+                        }
+                        JSONObject jsonObject = new JSONObject();
+                        jsonObject.put("txHash", hash);
+                        jsonObject.put("toAddress", tokenTo);
+                        jsonObject.put("fromAddress", tokenFrom);
+                        jsonObject.put("amount", readableTokenValue);
+                        jsonObject.put("symbol", coin.getCoinName());
+                        jsonObject.put("contract", contractAddress);
+                        jsonObject.put("transactionType", 1);
+                        jsonObject.put("blockNumber", blockNumber);
+                        kafkaProducer.sendMessage(topic.getDeposit(), jsonObject.toString());
+                        log.info("[BNB] 检测到 BEP-20 Event 充值 hash={}, to={}, amount={} {}",
+                                hash, tokenTo, readableTokenValue, coin.getCoinName());
+                    }
+                }
+            }
+        } finally {
             MDC.remove("logFileName");
             MDC.remove("uuid");
         }

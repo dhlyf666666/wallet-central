@@ -1,12 +1,14 @@
 package com.dhlyf.walletbtc.util.btc;
 
 import lombok.Data;
+import lombok.ToString;
 
 import java.util.List;
 
 @Data
 public class BtcRaw {
 
+    @ToString.Exclude
     private String privateKey;
 
     //收款地址

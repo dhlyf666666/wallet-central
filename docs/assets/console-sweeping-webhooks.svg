@@ -1,0 +1,168 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="100%" height="100%">
+  <!-- Browser Window Frame -->
+  <rect width="1280" height="720" rx="12" fill="#F0F2F5" stroke="#CBD5E1" stroke-width="1.5"/>
+  <path d="M0 12 Q0 0 12 0 L1268 0 Q1280 0 1280 12 L1280 38 L0 38 Z" fill="#1E293B"/>
+  <circle cx="22" cy="19" r="5.5" fill="#EF4444"/>
+  <circle cx="40" cy="19" r="5.5" fill="#F59E0B"/>
+  <circle cx="58" cy="19" r="5.5" fill="#10B981"/>
+  <rect x="330" y="8" width="620" height="22" rx="5" fill="#0F172A"/>
+  <text x="640" y="23" text-anchor="middle" fill="#94A3B8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11.5">https://wallet-console.internal/wallet/collect &amp; /notify  —  Auto-Sweeping, Gas Top-Up &amp; Webhook Audit</text>
+
+  <!-- Left Dark Sidebar -->
+  <rect x="0" y="38" width="210" height="682" fill="#304156"/>
+  <rect x="0" y="38" width="210" height="50" fill="#2B2F3A"/>
+  <rect x="18" y="51" width="24" height="24" rx="6" fill="#409EFF"/>
+  <text x="30" y="68" text-anchor="middle" fill="#FFFFFF" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" font-size="14" font-weight="800">W</text>
+  <text x="52" y="68" fill="#FFFFFF" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC',sans-serif" font-size="14.5" font-weight="700">Wallet Central</text>
+
+  <g font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC',sans-serif" font-size="13">
+    <text x="24" y="114" fill="#BFCBD9">◉  首页总览 (Overview)</text>
+    <text x="24" y="156" fill="#FFFFFF" font-weight="600">❖  钱包管理 (Custody)  ▾</text>
+    <rect x="0" y="172" width="210" height="364" fill="#1F2D3D"/>
+    <text x="40" y="198" fill="#BFCBD9">钱包账户 (Accounts)</text>
+    <text x="40" y="238" fill="#BFCBD9">充值地址 (Addresses)</text>
+    <text x="40" y="280" fill="#BFCBD9">币种合约 (Coins &amp; Tokens)</text>
+    <text x="40" y="320" fill="#BFCBD9">充值记录 (Deposits)</text>
+    <text x="40" y="360" fill="#BFCBD9">提现记录 (Withdrawals)</text>
+    <rect x="0" y="378" width="210" height="40" fill="#001528"/>
+    <rect x="0" y="378" width="4" height="40" fill="#409EFF"/>
+    <text x="40" y="403" fill="#409EFF" font-weight="700">归集记录 (Sweeping)</text>
+    <text x="40" y="440" fill="#BFCBD9">账户流水 (Ledger Tx)</text>
+    <text x="40" y="480" fill="#BFCBD9">手续费转账 (Gas Top-Up)</text>
+    <rect x="0" y="496" width="210" height="40" fill="#001528"/>
+    <rect x="0" y="496" width="4" height="40" fill="#67C23A"/>
+    <text x="40" y="521" fill="#67C23A" font-weight="700">回调通知 (Webhooks)</text>
+  </g>
+
+  <!-- Top Navbar -->
+  <rect x="210" y="38" width="1070" height="50" fill="#FFFFFF"/>
+  <line x1="210" y1="88" x2="1280" y2="88" stroke="#E4E7ED"/>
+  <text x="232" y="68" fill="#606266" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC',sans-serif" font-size="13.5">☰   首页  /  钱包管理  /  碎片资金自动归集 · Gas 补给台账 · HMAC-SHA256 回调审计</text>
+
+  <!-- Panel 1: Auto-Sweeping & Gas Top-Up -->
+  <rect x="226" y="102" width="1038" height="278" rx="6" fill="#FFFFFF" stroke="#EBEEF5"/>
+  <text x="246" y="130" fill="#303133" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC',sans-serif" font-size="14.5" font-weight="700">⇶ 碎片资金自动归集与热钱包 Gas 补给台账 (Automated Dust Sweeping &amp; Gas Sponsorship)</text>
+
+  <g transform="translate(246, 146)" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC',sans-serif" font-size="12">
+    <rect x="0" y="0" width="998" height="36" fill="#F8F8F9"/>
+    <line x1="0" y1="36" x2="998" y2="36" stroke="#DFE6EC"/>
+    <g fill="#515A6E" font-weight="700">
+      <text x="14" y="23">主链</text>
+      <text x="84" y="23">币种</text>
+      <text x="156" y="23">动作类型</text>
+      <text x="284" y="23">来源充值分户 (From Deposit Addr)</text>
+      <text x="514" y="23">冷钱包归集库地址 (To Cold Treasury)</text>
+      <text x="742" y="23">归集净额</text>
+      <text x="868" y="23">链上哈希</text>
+    </g>
+
+    <g transform="translate(0, 36)">
+      <line x1="0" y1="38" x2="998" y2="38" stroke="#EBEEF5"/>
+      <rect x="12" y="8" width="52" height="20" rx="3" fill="#ECF5FF"/><text x="38" y="22" text-anchor="middle" fill="#409EFF" font-weight="700">ETH</text>
+      <text x="84" y="23" fill="#303133" font-weight="600">USDT</text>
+      <rect x="154" y="8" width="110" height="20" rx="4" fill="#FEF0F0"/><text x="209" y="22" text-anchor="middle" fill="#F56C6C" font-size="11" font-weight="600">⚡ 热钱包补给 Gas</text>
+      <text x="284" y="23" fill="#606266" font-family="ui-monospace,Consolas,monospace">HotWallet (0xf39F...2266)</text>
+      <text x="514" y="23" fill="#606266" font-family="ui-monospace,Consolas,monospace">0x4ebEDBBE...82743a3020</text>
+      <text x="742" y="23" fill="#E6A23C" font-family="ui-monospace,Consolas,monospace" font-weight="700">0.00084 ETH</text>
+      <text x="868" y="23" fill="#409EFF" font-family="ui-monospace,Consolas,monospace">0x29c1...8e4f</text>
+    </g>
+    <g transform="translate(0, 74)">
+      <rect x="0" y="0" width="998" height="38" fill="#FAFAFA"/>
+      <line x1="0" y1="38" x2="998" y2="38" stroke="#EBEEF5"/>
+      <rect x="12" y="8" width="52" height="20" rx="3" fill="#ECF5FF"/><text x="38" y="22" text-anchor="middle" fill="#409EFF" font-weight="700">ETH</text>
+      <text x="84" y="23" fill="#303133" font-weight="600">USDT</text>
+      <rect x="154" y="8" width="110" height="20" rx="4" fill="#F0F9EB"/><text x="209" y="22" text-anchor="middle" fill="#67C23A" font-size="11" font-weight="600">⇶ 代币全额归集</text>
+      <text x="284" y="23" fill="#606266" font-family="ui-monospace,Consolas,monospace">0x4ebEDBBE...82743a3020</text>
+      <text x="514" y="23" fill="#303133" font-family="ui-monospace,Consolas,monospace" font-weight="600">ColdVault (0x90F7...3b906)</text>
+      <text x="742" y="23" fill="#67C23A" font-family="ui-monospace,Consolas,monospace" font-weight="700">1,280.00 USDT</text>
+      <text x="868" y="23" fill="#409EFF" font-family="ui-monospace,Consolas,monospace">0x63f8...1a09</text>
+    </g>
+    <g transform="translate(0, 112)">
+      <line x1="0" y1="38" x2="998" y2="38" stroke="#EBEEF5"/>
+      <rect x="12" y="8" width="52" height="20" rx="3" fill="#F0F9EB"/><text x="38" y="22" text-anchor="middle" fill="#67C23A" font-weight="700">SOL</text>
+      <text x="84" y="23" fill="#303133" font-weight="600">SOL</text>
+      <rect x="154" y="8" width="110" height="20" rx="4" fill="#ECF5FF"/><text x="209" y="22" text-anchor="middle" fill="#409EFF" font-size="11" font-weight="600">⇶ 主链币扣费归集</text>
+      <text x="284" y="23" fill="#606266" font-family="ui-monospace,Consolas,monospace">EvfiNBjUaB...8m2TKsZgJ</text>
+      <text x="514" y="23" fill="#303133" font-family="ui-monospace,Consolas,monospace" font-weight="600">ColdVault (9WzD...7KpQ)</text>
+      <text x="742" y="23" fill="#67C23A" font-family="ui-monospace,Consolas,monospace" font-weight="700">14.999995 SOL</text>
+      <text x="868" y="23" fill="#409EFF" font-family="ui-monospace,Consolas,monospace">4mYp...9vTx</text>
+    </g>
+    <g transform="translate(0, 150)">
+      <rect x="0" y="0" width="998" height="38" fill="#FAFAFA"/>
+      <line x1="0" y1="38" x2="998" y2="38" stroke="#EBEEF5"/>
+      <rect x="12" y="8" width="52" height="20" rx="3" fill="#ECF5FF"/><text x="38" y="22" text-anchor="middle" fill="#409EFF" font-weight="700">BASE</text>
+      <text x="84" y="23" fill="#303133" font-weight="600">ETH</text>
+      <rect x="154" y="8" width="110" height="20" rx="4" fill="#ECF5FF"/><text x="209" y="22" text-anchor="middle" fill="#409EFF" font-size="11" font-weight="600">⇶ 主链币扣费归集</text>
+      <text x="284" y="23" fill="#606266" font-family="ui-monospace,Consolas,monospace">0x1f8Cd4A4...ef077acE</text>
+      <text x="514" y="23" fill="#303133" font-family="ui-monospace,Consolas,monospace" font-weight="600">ColdVault (0x90F7...3b906)</text>
+      <text x="742" y="23" fill="#67C23A" font-family="ui-monospace,Consolas,monospace" font-weight="700">3.199958 ETH</text>
+      <text x="868" y="23" fill="#409EFF" font-family="ui-monospace,Consolas,monospace">0xb18e...4d21</text>
+    </g>
+  </g>
+
+  <!-- Panel 2: HMAC-SHA256 Webhook Delivery Audit -->
+  <rect x="226" y="396" width="1038" height="304" rx="6" fill="#FFFFFF" stroke="#EBEEF5"/>
+  <text x="246" y="424" fill="#303133" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC',sans-serif" font-size="14.5" font-weight="700">☍ 上游业务钩子异步投递队列 (HMAC-SHA256 Signed Webhook Delivery Audit)</text>
+
+  <g transform="translate(246, 440)" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC',sans-serif" font-size="12">
+    <rect x="0" y="0" width="998" height="36" fill="#F8F8F9"/>
+    <line x1="0" y1="36" x2="998" y2="36" stroke="#DFE6EC"/>
+    <g fill="#515A6E" font-weight="700">
+      <text x="14" y="23">ID</text>
+      <text x="72" y="23">主链</text>
+      <text x="146" y="23">事件类型</text>
+      <text x="292" y="23">回调目标 Endpoint URL</text>
+      <text x="598" y="23">上游响应报文</text>
+      <text x="766" y="23">重试</text>
+      <text x="824" y="23">投递状态</text>
+      <text x="926" y="23">运维操作</text>
+    </g>
+
+    <g transform="translate(0, 36)">
+      <line x1="0" y1="38" x2="998" y2="38" stroke="#EBEEF5"/>
+      <text x="14" y="23" fill="#606266">1081</text>
+      <rect x="70" y="8" width="52" height="20" rx="3" fill="#ECF5FF"/><text x="96" y="22" text-anchor="middle" fill="#409EFF" font-weight="700">ETH</text>
+      <text x="146" y="23" fill="#303133" font-family="ui-monospace,Consolas,monospace">DEPOSIT_ARRIVED</text>
+      <text x="292" y="23" fill="#606266" font-family="ui-monospace,Consolas,monospace">https://finance.internal/hook/deposit/arrival</text>
+      <text x="598" y="23" fill="#67C23A" font-family="ui-monospace,Consolas,monospace">{"code":0,"msg":"OK"}</text>
+      <text x="776" y="23" fill="#606266">0</text>
+      <rect x="820" y="8" width="84" height="22" rx="11" fill="#F0F9EB"/><text x="862" y="23" text-anchor="middle" fill="#67C23A" font-size="11" font-weight="700">1 · 投递成功</text>
+      <text x="932" y="23" fill="#909399">查看信封</text>
+    </g>
+    <g transform="translate(0, 74)">
+      <rect x="0" y="0" width="998" height="38" fill="#FAFAFA"/>
+      <line x1="0" y1="38" x2="998" y2="38" stroke="#EBEEF5"/>
+      <text x="14" y="23" fill="#606266">1082</text>
+      <rect x="70" y="8" width="52" height="20" rx="3" fill="#F0F9EB"/><text x="96" y="22" text-anchor="middle" fill="#67C23A" font-weight="700">SOL</text>
+      <text x="146" y="23" fill="#303133" font-family="ui-monospace,Consolas,monospace">DEPOSIT_ARRIVED</text>
+      <text x="292" y="23" fill="#606266" font-family="ui-monospace,Consolas,monospace">https://finance.internal/hook/deposit/arrival</text>
+      <text x="598" y="23" fill="#67C23A" font-family="ui-monospace,Consolas,monospace">{"code":0,"msg":"OK"}</text>
+      <text x="776" y="23" fill="#606266">0</text>
+      <rect x="820" y="8" width="84" height="22" rx="11" fill="#F0F9EB"/><text x="862" y="23" text-anchor="middle" fill="#67C23A" font-size="11" font-weight="700">1 · 投递成功</text>
+      <text x="932" y="23" fill="#909399">查看信封</text>
+    </g>
+    <g transform="translate(0, 112)">
+      <line x1="0" y1="38" x2="998" y2="38" stroke="#EBEEF5"/>
+      <text x="14" y="23" fill="#606266">1083</text>
+      <rect x="70" y="8" width="52" height="20" rx="3" fill="#ECF5FF"/><text x="96" y="22" text-anchor="middle" fill="#409EFF" font-weight="700">TON</text>
+      <text x="146" y="23" fill="#303133" font-family="ui-monospace,Consolas,monospace">DEPOSIT_ARRIVED</text>
+      <text x="292" y="23" fill="#606266" font-family="ui-monospace,Consolas,monospace">https://finance.internal/hook/deposit/arrival</text>
+      <text x="598" y="23" fill="#E6A23C" font-family="ui-monospace,Consolas,monospace">HTTP 502 Bad Gateway</text>
+      <text x="776" y="23" fill="#E6A23C" font-weight="700">2</text>
+      <rect x="820" y="8" width="84" height="22" rx="11" fill="#FDF6EC"/><text x="862" y="23" text-anchor="middle" fill="#E6A23C" font-size="11" font-weight="700">2 · 退避重试</text>
+      <rect x="922" y="8" width="66" height="22" rx="4" fill="#409EFF"/><text x="955" y="23" text-anchor="middle" fill="#FFFFFF" font-size="11" font-weight="600">立即重推</text>
+    </g>
+    <g transform="translate(0, 150)">
+      <rect x="0" y="0" width="998" height="38" fill="#FAFAFA"/>
+      <line x1="0" y1="38" x2="998" y2="38" stroke="#EBEEF5"/>
+      <text x="14" y="23" fill="#606266">1084</text>
+      <rect x="70" y="8" width="52" height="20" rx="3" fill="#FDF6EC"/><text x="96" y="22" text-anchor="middle" fill="#E6A23C" font-weight="700">BTC</text>
+      <text x="146" y="23" fill="#303133" font-family="ui-monospace,Consolas,monospace">DEPOSIT_ARRIVED</text>
+      <text x="292" y="23" fill="#606266" font-family="ui-monospace,Consolas,monospace">https://finance.internal/hook/deposit/arrival</text>
+      <text x="598" y="23" fill="#67C23A" font-family="ui-monospace,Consolas,monospace">{"code":0,"msg":"OK"}</text>
+      <text x="776" y="23" fill="#606266">0</text>
+      <rect x="820" y="8" width="84" height="22" rx="11" fill="#F0F9EB"/><text x="862" y="23" text-anchor="middle" fill="#67C23A" font-size="11" font-weight="700">1 · 投递成功</text>
+      <text x="932" y="23" fill="#909399">查看信封</text>
+    </g>
+  </g>
+</svg>

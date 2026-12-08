@@ -1,114 +1,142 @@
 <div align="center">
 
+**🌐 English** &nbsp;|&nbsp; **[🇨🇳 简体中文](./README.zh-CN.md)**
+
+<br/>
+
 <img src="./docs/assets/hero-banner.svg" alt="Wallet Central Banner" width="100%" />
 
 <br/>
 
 [![Java 21](https://img.shields.io/badge/Java-21%20LTS-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white)](https://openjdk.org/projects/jdk/21/)
 [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.3.2-6DB33F?style=for-the-badge&logo=springboot&logoColor=white)](https://spring.io/projects/spring-boot)
-[![Mainnets](https://img.shields.io/badge/Mainnets-18%20Chains-0EA5E9?style=for-the-badge)](#18-条主流公链支持矩阵)
+[![Mainnets](https://img.shields.io/badge/Mainnets-18%20Chains-0EA5E9?style=for-the-badge)](#18-supported-mainnets--cryptography-matrix)
 [![Cold Enclave](https://img.shields.io/badge/Cold%20Vault-Air--Gap%20Ready-10B981?style=for-the-badge)](./docs/ARCHITECTURE.md)
 [![Kafka](https://img.shields.io/badge/Kafka-Event%20Pipeline-231F20?style=for-the-badge&logo=apachekafka&logoColor=white)](https://kafka.apache.org/)
 [![License](https://img.shields.io/badge/License-MIT-F59E0B?style=for-the-badge)](./LICENSE)
 
 <p align="center">
-  <b>把交易所级「冷热分离 · 多链扫块 · 自动归集 · 提现清结算」底座完整开源，100% 自主掌控你的数字资产基础设施。</b>
+  <b>Exchange-grade open-source multi-chain hot/cold wallet custody, automated gas-sponsored sweeping, and deposit/withdrawal clearing infrastructure — 100% self-hosted, zero vendor lock-in.</b>
 </p>
 
 <p align="center">
-  <a href="#为什么选择-wallet-central">为什么选择我们</a> ·
-  <a href="#18-条主流公链支持矩阵">18 链矩阵</a> ·
-  <a href="#全景架构与安全模型">全景架构</a> ·
-  <a href="#5-分钟零节点沙箱体验">5 分钟极速体验</a> ·
-  <a href="#30-秒对接你的业务系统">业务钩子接入</a> ·
-  <a href="./docs/DEPLOYMENT.md">生产部署手册</a>
+  <a href="#why-wallet-central">Why Wallet Central</a> ·
+  <a href="#operations-console-preview">Console Screenshots</a> ·
+  <a href="#18-supported-mainnets--cryptography-matrix">18-Chain Matrix</a> ·
+  <a href="#system-architecture--security-model">Architecture</a> ·
+  <a href="#5-minute-zero-node-sandbox">5-Min Sandbox</a> ·
+  <a href="#30-second-business-integration">Hook SPI</a> ·
+  <a href="./README.zh-CN.md">中文文档</a>
 </p>
 
 </div>
 
 ---
 
-## 为什么选择 Wallet Central？
+## Why Wallet Central?
 
-搭建一套生产可用的多链充提系统，往往面临两难：
-- **商业托管 SaaS（Fireblocks / Cobo 等）**：动辄每月数千美金起步 + 流水抽成，核心账本与风控黑盒受制于人；
-- **自研简易热钱包脚本**：明文私钥直接躺在公网服务器配置文件里、RPC 抖动导致漏扫丢单、ERC-20/TRC-20 碎片地址缺 Gas 无法归集、每接一条异构链（Solana / Sui / TON）都要推倒重写。
+Teams building crypto exchanges, Web3 payment gateways, or institutional treasuries typically face a painful trade-off:
+- **Commercial Custody SaaS (Fireblocks / Cobo, etc.):** \$2,000+/month minimum fees, volume-based revenue sharing, and black-box vendor lock-in.
+- **DIY Single-Server Wallet Scripts:** Plaintext private keys sitting on internet-facing servers, missed deposits during RPC jitter, stranded ERC-20/TRC-20 token dust due to missing native gas, and months of rewrites for every non-EVM chain (Solana, Sui, Aptos, TON, XRPL).
 
-**Wallet Central** 为你提供**第三种选择**——一套经过工程化锤炼、**冷热物理/逻辑隔离、支持 18 条主流公链、零私有黑盒依赖**的开源企业级钱包清结算引擎：
+**Wallet Central** gives you the **third option** — a battle-structured, **air-gap ready, 18-chain clearing engine** that you own end to end:
 
-| 对比维度 | 传统单机热钱包脚本 | 商业托管 SaaS | **Wallet Central (本项目)** |
+| Dimension | DIY Single-Node Scripts | Commercial Custody SaaS | **Wallet Central (Open Source)** |
 | --- | :---: | :---: | :---: |
-| **私钥安全性** | 明文落盘，单点失陷即归零 | 第三方分片托管 | **内存 `AES-256` 保险箱 + 双向 `RSA-2048` 离线冷签，磁盘零明文私钥** |
-| **多链覆盖广度** | 仅支持单一 EVM 链 | 多链（按链计费） | **原生内置 18 条主流公链（EVM L1/L2 + SOL + Move + TON + UTXO + XRPL）** |
-| **漏单与并发防护** | 轮询易丢块、并发入账易双花 | 平台托管 | **Kafka 三级削峰流水线 + Redisson 分布式锁 + `FOR UPDATE` 行锁幂等账本** |
-| **碎片资金归集** | 需人工手动打 Gas 归集 | 自动（收取服务费） | **全自动阈值归集 + 代币地址缺 Gas 自动补给与 `fee_transfer` 审计台账** |
-| **本地联调门槛** | 需挂载重型公链节点 | 需申请测试网 API Key | **内置本地 EVM RPC 模拟节点与回调验签沙箱，5 分钟零外部节点跑通全闭环** |
-| **拥有成本与自主权** | 维护成本极高 | \$2,000+ / 月 | **MIT 协议 100% 免费开源，代码与密钥完全私有化部署** |
+| **Key Security** | Plaintext keys on disk | 3rd-party MPC vendor | **In-memory `AES-256` vault + Dual `RSA-2048` offline signing, zero plaintext keys on disk** |
+| **Chain Coverage** | 1–2 EVM chains | Paid per ecosystem | **18 Mainnets out of the box (EVM L1/L2 + Solana + Move + TON + TRON + UTXO + XRPL)** |
+| **Concurrency & Reliability** | Polling drops blocks; race conditions | Vendor-managed | **3-stage Kafka pipeline + Redisson distributed locks + `FOR UPDATE` row-locked ledger** |
+| **Token Dust Sweeping** | Manual gas funding | Automated (paid add-on) | **Automated threshold sweeping + dynamic hot-wallet gas top-up (`fee_transfer` ledger)** |
+| **Local Dev Experience** | Requires heavy full nodes | Requires API keys | **Built-in local EVM JSON-RPC simulator & webhook verifier — full closed loop in 5 mins** |
+| **Cost & Sovereignty** | High maintenance risk | \$2,000+ / mo | **100% Free & MIT Licensed, full private deployment** |
 
 ---
 
-## 四大核心架构亮点
+## Four Architectural Pillars
 
 <table>
   <tr>
     <td width="50%" valign="top">
-      <h3>🔐 真·冷热密钥隔离与双曲线冷签</h3>
+      <h3>🔐 True Hot/Cold Key Isolation &amp; Dual-Curve Signing</h3>
       <ul>
-        <li><b>主密钥仅驻内存</b>：冷钱包 <code>wallet-cold</code> 启动后由管理员注入主口令派生 <code>AES-256</code> 密钥，数据库仅存 <code>AES:...</code> 密文。</li>
-        <li><b>双向 RSA-2048 信封</b>：热钱包请求经「热端私钥签名 + 冷端公钥加密 + BCrypt 摘要」三重保护，防篡改、防伪造请求源。</li>
-        <li><b>双椭圆曲线全覆盖</b>：同时内置 <code>secp256k1</code> 与 <code>Ed25519</code> 离线交易构造器，热端永远接触不到用户明文私钥。</li>
+        <li><b>In-Memory Master Key Vault</b>: The cold enclave (<code>wallet-cold</code>) derives an <code>AES-256</code> key from an operator-injected master secret in RAM; MySQL only stores <code>AES:...</code> ciphertexts.</li>
+        <li><b>Dual RSA-2048 Envelope</b>: Every signing request is authenticated with the hot worker's RSA private key, encrypted with the cold enclave's RSA public key, and sealed with a BCrypt digest.</li>
+        <li><b>Dual Elliptic Curves</b>: Native offline transaction builders for both <code>secp256k1</code> and <code>Ed25519</code> ecosystems.</li>
       </ul>
     </td>
     <td width="50%" valign="top">
-      <h3>⚡ 18 条主流公链单链单进程水平扩展</h3>
+      <h3>⚡ 18 Mainnets, Process-Isolated Horizontal Scaling</h3>
       <ul>
-        <li><b>零干扰隔离部署</b>：每条公链均为独立 Spring Boot Worker，单链 RPC 拥堵或升级绝不波及其他公链出入金。</li>
-        <li><b>通用 EVM 内核</b>：提炼 <code>wallet-evm-core</code>，新增任意 EIP-155 兼容 L1/L2 公链仅需 10 行配置，零重复业务代码。</li>
-        <li><b>异构链深度适配</b>：内置 Solana 空 Slot 容错、TRON 带宽/能量动态评估、XRPL <code>delivered_amount</code> 假充值防御。</li>
+        <li><b>Fault-Isolated Workers</b>: Every blockchain runs as its own Spring Boot worker — RPC congestion on one chain never stalls clearing on another.</li>
+        <li><b>Zero-Boilerplate EVM Core</b>: Powered by <code>wallet-evm-core</code>, onboarding any new EIP-155 L1/L2 chain takes ~10 lines of configuration.</li>
+        <li><b>Deep Non-EVM Nuances</b>: Built-in Solana skipped-slot tolerance, TRON bandwidth/energy estimation, and XRPL <code>delivered_amount</code> partial-payment attack protection.</li>
       </ul>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <h3>🌊 金融级事件清结算与自动归集</h3>
+      <h3>🌊 Financial-Grade Event Clearing &amp; Auto-Sweeping</h3>
       <ul>
-        <li><b>三级 Kafka 异步流水线</b>：<code>block_number</code> → <code>tx</code> → <code>deposit</code> 逐级解耦，轻松应对高并发出块峰值。</li>
-        <li><b>可追溯复式分户账</b>：每笔充值与归集自动写入 <code>account</code> 分户余额与 <code>account_transaction</code> 账变流水，账实严格对齐。</li>
-        <li><b>智能 Gas 补给归集</b>：自动识别缺主链币的代币充值地址，由热钱包精准派发手续费后再完成归集闭环。</li>
+        <li><b>3-Stage Kafka Pipeline</b>: Decouples <code>block_number</code> → <code>tx</code> → <code>deposit</code> processing to absorb bursty block throughput smoothly.</li>
+        <li><b>Auditable Sub-Account Ledger</b>: Every deposit and sweep updates row-locked <code>account</code> balances and writes immutable <code>account_transaction</code> records.</li>
+        <li><b>Automated Gas Sponsorship</b>: Detects token deposit addresses lacking native gas, dispatches exact gas from the hot wallet, and sweeps funds to cold treasury automatically.</li>
       </ul>
     </td>
     <td width="50%" valign="top">
-      <h3>🔌 30 秒无感嵌入任意上游业务</h3>
+      <h3>🔌 30-Second Upstream Integration (Hook SPI)</h3>
       <ul>
-        <li><b>双模式 Hook SPI</b>：标准封装 <code>DepositArrivalHook</code>（充值到账推送）与 <code>WithdrawLifecycleHook</code>（提现拉取/回推/撤销）。</li>
-        <li><b>开箱签名 Webhook</b>：内置 <code>HMAC-SHA256</code> + 时间戳 + 随机 Nonce 防重放 HTTP 回调，对接任何语言后端（Go / Node / Python / PHP / Java）。</li>
-        <li><b>全栈可视化控制台</b>：配套前后端分离运维后台，9 大审计视图 + 异常通知一键重推。</li>
+        <li><b>Clean Lifecycle Interfaces</b>: <code>DepositArrivalHook</code> (deposit notifications) and <code>WithdrawLifecycleHook</code> (incremental pull, txHash callback, cancellation).</li>
+        <li><b>Language-Agnostic Signed Webhooks</b>: Built-in <code>HMAC-SHA256</code> + timestamp + nonce anti-replay HTTP webhooks with exponential backoff retries.</li>
+        <li><b>Full Visual Control Plane</b>: Companion Spring Boot + Vue operations console with 9 financial auditing modules.</li>
       </ul>
     </td>
   </tr>
 </table>
 
-### 典型适用场景
+---
 
-> **数字资产交易所 (CEX) 充提清结算底座** · **Web3 跨境支付网关与商户收单系统 (Crypto Pay)** · **链游 / NFT 平台中心化托管账本** · **量化机构与企业财务多链资金归集中心**
+## Operations Console Preview
+
+Wallet Central ships with a complete RBAC visual operations & auditing console (**[wallet-central-admin](https://github.com/dhlyf666666/wallet-central-admin)** + **[wallet-central-admin-vue](https://github.com/dhlyf666666/wallet-central-admin-vue)**):
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <p align="center"><b>1. 18-Chain Custody Overview &amp; Quick Navigation</b></p>
+      <img src="./docs/assets/console-overview.svg" alt="Operations Console Overview" width="100%" />
+    </td>
+    <td width="50%" valign="top">
+      <p align="center"><b>2. Dynamic Multi-Chain Coins &amp; Token Contracts Governance</b></p>
+      <img src="./docs/assets/console-coins.svg" alt="Multi-Chain Coins & Contracts" width="100%" />
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <p align="center"><b>3. On-Chain Deposit Clearing &amp; Withdrawal State Machine</b></p>
+      <img src="./docs/assets/console-deposits-withdrawals.svg" alt="Deposit Clearing & Withdrawal State Machine" width="100%" />
+    </td>
+    <td width="50%" valign="top">
+      <p align="center"><b>4. Automated Dust Sweeping, Gas Top-Up &amp; Webhook Audit</b></p>
+      <img src="./docs/assets/console-sweeping-webhooks.svg" alt="Auto-Sweeping, Gas Top-Up & Webhook Audit" width="100%" />
+    </td>
+  </tr>
+</table>
 
 ---
 
-## 全栈生态仓库
+## Ecosystem Repositories
 
-整个开源生态由 **3 个协同仓库**组成，共享同一套严谨的账务模型：
-
-| 仓库 | 定位 | 核心技术栈 |
+| Repository | Role | Tech Stack |
 | --- | --- | --- |
-| **[wallet-central](https://github.com/dhlyf666666/wallet-central)** *(当前仓库)* | **18 链热钱包引擎 + 冷钱包离线签名隔离区 + Hook SPI** | Java 21 · Spring Boot 3.3 · MyBatis-Plus · Kafka · Redisson · Web3j · Trident · BouncyCastle |
-| **[wallet-central-admin](https://github.com/dhlyf666666/wallet-central-admin)** | **运维管理与财务审计后端（9 大账务接口 + 细粒度 RBAC）** | Java 17 (兼容 8) · Spring Boot 2.5 · Spring Security · MyBatis · Druid · Redis |
-| **[wallet-central-admin-vue](https://github.com/dhlyf666666/wallet-central-admin-vue)** | **可视化运营工作台前端（全链资产大盘 + 报表导出）** | Vue 2.6 · Element UI 2.15 · Vuex · Axios |
+| **[wallet-central](https://github.com/dhlyf666666/wallet-central)** *(Current)* | **18-Chain Hot Workers + Cold Signing Enclave + Hook SPI** | Java 21 · Spring Boot 3.3 · MyBatis-Plus · Kafka · Redisson · Web3j · Trident · BouncyCastle |
+| **[wallet-central-admin](https://github.com/dhlyf666666/wallet-central-admin)** | **Operations, Ledger Auditing & RBAC Control Plane Backend** | Java 17 (8+ compatible) · Spring Boot 2.5 · Spring Security · MyBatis · Druid · Redis |
+| **[wallet-central-admin-vue](https://github.com/dhlyf666666/wallet-central-admin-vue)** | **Visual Custody Operations Console Frontend** | Vue 2.6 · Element UI 2.15 · Vuex · Axios |
 
 ---
 
-## 18 条主流公链支持矩阵
+## 18 Supported Mainnets & Cryptography Matrix
 
-| 生态阵营 | 公链代号 | 部署模块 | 默认端口 | 离线签名算法 | 地址派生格式 | 主链币 & 代币标准 |
+| Ecosystem | Chain Code | Worker Module | Default Port | Offline Signing Algorithm | Address Derivation | Native & Token Standards |
 | --- | :---: | --- | :---: | --- | --- | --- |
 | **Ethereum** | `ETH` | `wallet-eth` | `8091` | ECDSA `secp256k1` (EIP-155 RLP) | EIP-55 `0x...` | `ETH` + ERC-20 |
 | **BNB Chain** | `BNB` | `wallet-bsc` | `8092` | ECDSA `secp256k1` (`chainId=56`) | EIP-55 `0x...` | `BNB` + BEP-20 |
@@ -131,49 +159,49 @@
 
 ---
 
-## 全景架构与安全模型
+## System Architecture & Security Model
 
 ```mermaid
 flowchart TB
-    subgraph Upstream["上游业务层 (你的交易所 / 支付收单 / Web3 应用)"]
-        BIZ["订单中心 / 账务核心服务"]
+    subgraph Upstream["Upstream Business Layer (Exchange / Payment Gateway / Web3 App)"]
+        BIZ["Order Engine & Core Accounting"]
     end
 
-    subgraph HotCluster["热钱包工作区 Subnet A (仅负责扫链 · 状态编排 · 原始交易广播)"]
-        HOOK["业务钩子网关 (Hook SPI)<br/>DepositArrivalHook · WithdrawLifecycleHook"]
-        CORE["清结算内核 (wallet-service & wallet-evm-core)<br/>悲观行锁入账 · 提现状态机 · 碎片归集 · Gas 自动补给 · 失败指数退避重试"]
-        WORKERS["18 条独立公链 Worker 进程集群<br/>ETH · BNB · POLYGON · ARB · OP · BASE · AVAX<br/>SOL · SUI · APT · TON · TRX · XRP · BTC · LTC · DOGE · FIL · ALEO"]
+    subgraph HotCluster["Hot Wallet Zone — Subnet A (Block Scanning · Orchestration · Broadcast Only)"]
+        HOOK["Hook SPI Gateway<br/>DepositArrivalHook · WithdrawLifecycleHook"]
+        CORE["Clearing Core (wallet-service & wallet-evm-core)<br/>Row-Locked Crediting · Withdrawal FSM · Auto-Sweeping · Gas Top-Up · Exponential Retry"]
+        WORKERS["18 Process-Isolated Chain Workers<br/>ETH · BNB · POLYGON · ARB · OP · BASE · AVAX<br/>SOL · SUI · APT · TON · TRX · XRP · BTC · LTC · DOGE · FIL · ALEO"]
     end
 
-    subgraph Middleware["高可用状态与消息底座"]
+    subgraph Middleware["State & Event Backbone"]
         KAFKA[("Apache Kafka<br/>block_number → tx → deposit")]
-        REDIS[("Redis & Redisson<br/>增量地址池缓存 / 分布式锁")]
-        MYSQL[("MySQL 8.0<br/>9 张核心账务与审计表")]
+        REDIS[("Redis & Redisson<br/>Address Cache / Distributed Locks")]
+        MYSQL[("MySQL 8.0<br/>9 Core Financial & Audit Tables")]
     end
 
-    subgraph ColdZone["冷钱包安全隔离区 Subnet B (禁公网出站 · 仅开放内网白名单)"]
-        VAULT["内存主密钥保险箱<br/>(In-Memory AES-256 Key Vault)"]
-        SIGNER["18 链密钥派生 & 离线交易签名器<br/>(secp256k1 + Ed25519)"]
+    subgraph ColdZone["Cold Signing Enclave — Subnet B (No Public Egress · Allowlisted Inbound Only)"]
+        VAULT["In-Memory Master Key Vault<br/>(AES-256 Derived in RAM)"]
+        SIGNER["18-Chain Key Generator & Offline Signer<br/>(secp256k1 + Ed25519)"]
     end
 
-    subgraph AdminConsole["可视化运营与风控后台"]
+    subgraph AdminConsole["Visual Operations & Audit Console"]
         ADMIN["wallet-central-admin"]
         VUE["wallet-central-admin-vue"]
     end
 
-    RPC(("18 条公链节点<br/>JSON-RPC / REST / gRPC"))
+    RPC(("18 Blockchain Nodes<br/>JSON-RPC / REST / gRPC"))
 
-    BIZ <-->|"HMAC-SHA256 签名 Webhook / Spring SPI"| HOOK
+    BIZ <-->|"HMAC-SHA256 Signed Webhook / Spring SPI"| HOOK
     HOOK <--> CORE
     CORE <--> WORKERS
     WORKERS <--> KAFKA
     WORKERS <--> REDIS
     CORE <--> MYSQL
-    WORKERS -->|"① 双层 RSA-2048 + BCrypt 加密待签参数"| SIGNER
-    SIGNER <-->|"② 内存实时解密 AES 密文私钥"| VAULT
-    SIGNER -->|"③ 仅返回已签名 Raw Tx Hex / Base64"| WORKERS
-    SIGNER -->|"AES:... 密文私钥落盘"| MYSQL
-    WORKERS <-->|"区块拉取 & 广播上链"| RPC
+    WORKERS -->|"1. Dual RSA-2048 + BCrypt Unsigned Payload"| SIGNER
+    SIGNER <-->|"2. Decrypt AES:... Key in RAM"| VAULT
+    SIGNER -->|"3. Return Signed Raw Tx Hex / Base64 Only"| WORKERS
+    SIGNER -->|"Store AES-256 Encrypted Key"| MYSQL
+    WORKERS <-->|"Scan Blocks & Broadcast Raw Tx"| RPC
     VUE <--> ADMIN
     ADMIN <--> MYSQL
     ADMIN <--> REDIS
@@ -181,13 +209,13 @@ flowchart TB
 
 ---
 
-## 5 分钟零节点沙箱体验
+## 5-Minute Zero-Node Sandbox
 
-无需同步几百 GB 的区块链节点，也无需注册任何第三方 RPC API Key——`wallet-cold` 内置了**本地 EVM JSON-RPC 模拟链**与**上游财务回调验签桩**，让你在笔记本上 5 分钟跑通完整企业级充提归集闭环：
+No 1 TB full node or external RPC API key required — `wallet-cold` includes a built-in **local EVM JSON-RPC simulator** and **upstream finance webhook verifier** so you can experience the entire closed-loop lifecycle on your laptop in 5 minutes:
 
-### Step 1：准备基础中间件（JDK 21 · MySQL 8 · Redis · Kafka）
+### Step 1: Start Infrastructure (JDK 21 · MySQL 8 · Redis · Kafka)
 
-若本地尚未运行 Kafka，一条 Docker 命令启动轻量 KRaft 单容器：
+Start a lightweight single-container KRaft Kafka broker if you don't already have one running:
 
 ```bash
 docker run -d --name wallet-kafka -p 9092:9092 \
@@ -202,44 +230,40 @@ docker run -d --name wallet-kafka -p 9092:9092 \
   apache/kafka:3.8.0
 ```
 
-### Step 2：初始化账务数据库并全量编译
+### Step 2: Initialize Schema & Run Full Build + 18-Chain Crypto Unit Tests
 
 ```bash
-# 1. 创建数据库并导入 9 张核心账务表 + 18 条主链原生币配置
 mysql -h 127.0.0.1 -u root -p -e "CREATE DATABASE IF NOT EXISTS manage DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;"
 mysql -h 127.0.0.1 -u root -p manage < manage_init.sql
 
-# 2. 编译全部 25 个模块并自动运行 18 链密码学离线签名单元测试
 mvn clean install
 ```
 
-### Step 3：一键启动冷热闭环并执行端到端回归验收
+### Step 3: Launch Closed-Loop Services & Run Automated E2E Verification
 
 ```bash
 ./start-closed-loop.sh
 ./verify-closed-loop.sh
 ```
 
-你将直接看到全链路自动化验收通过输出：
+Expected end-to-end verification output:
 
 ```text
-[1/6] 向冷钱包申请分配加密充值地址 ...         ✔ 已生成 EIP-55 地址 (AES-256 密文落库)
-[2/6] 模拟用户向充值地址链上转入 1.50 ETH ...  ✔ 交易已打包出块
-[3/6] 验证 Kafka 三级扫链入账与分户账变 ...    ✔ deposit & account_transaction 入账成功
-[4/6] 验证充值到账 HMAC-SHA256 Webhook 投递 ... ✔ 上游验签通过，notify status=1
-[5/6] 模拟上游提交提现单并触发增量拉取 ...     ✔ 热钱包自动拉取 SAVED -> PENDING
-[6/6] 验证双层 RSA 冷签广播与链上哈希回推 ...  ✔ 已广播上链并回推 status=3 (PUSHED)
+[1/6] Allocating encrypted deposit address from cold enclave ...   ✔ EIP-55 address created (AES-256 key stored)
+[2/6] Simulating on-chain 1.50 ETH user deposit ...                ✔ Mined in local simulated block
+[3/6] Verifying 3-stage Kafka clearing & sub-account ledger ...    ✔ deposit & account_transaction credited
+[4/6] Verifying HMAC-SHA256 deposit arrival webhook delivery ...   ✔ Signature verified, notify status=1
+[5/6] Staging upstream withdrawal order & incremental pull ...     ✔ Pulled by hot worker (SAVED -> PENDING)
+[6/6] Verifying dual-RSA cold signing, broadcast & hash push ...   ✔ Broadcasted & callback pushed (status=3)
 ```
 
 ---
 
-## 30 秒对接你的业务系统
+## 30-Second Business Integration
 
-无需引入任何私有 RPC 客户端 Jar 包，任选一种方式即可把钱包引擎嵌入你的核心业务（完整协议字段与多语言验签示例详见 **[docs/HOOK_SPI.md](./docs/HOOK_SPI.md)**）：
+Connect deposits and withdrawals to any backend without proprietary RPC SDKs:
 
-### 方式 A：跨语言 HTTP 签名 Webhook（零 Java 代码开发）
-
-在热钱包 `application.properties` 中填入你的业务回调地址与 HMAC 密钥：
+### Option A: Language-Agnostic Signed HTTP Webhooks (Zero Java Code)
 
 ```properties
 wallet.hook.enabled=true
@@ -248,20 +272,17 @@ wallet.hook.secret=replace-with-your-256bit-hmac-secret
 wallet.hook.base-url=https://internal-api.your-domain.com/wallet-hooks
 ```
 
-当链上检测到用户充值或提现广播完成时，Wallet Central 会自动携带 `X-Wallet-AppId`、`X-Wallet-Timestamp`、`X-Wallet-Nonce`、`X-Wallet-Signature` 请求头向你的服务发起幂等回调，失败自动指数退避重试。
+Every callback includes `X-Wallet-AppId`, `X-Wallet-Timestamp`, `X-Wallet-Nonce`, and `X-Wallet-Signature` (`HMAC-SHA256`) headers with automatic persistent retry.
 
-### 方式 B：Java / Spring 进程内原生 SPI 扩展
-
-如果你的业务采用 Dubbo / gRPC / RocketMQ，只需注册 `@Primary` Bean 覆盖默认钩子即可：
+### Option B: In-Process Spring Bean SPI
 
 ```java
 @Component
 @Primary
-public class ExchangeDepositHook implements DepositArrivalHook {
+public class CustomExchangeDepositHook implements DepositArrivalHook {
     @Override
     public HookDispatchResult onDepositArrived(DepositArrivalHookPayload payload) {
-        // 直接调用你现有的账务上分 RPC 或投递内部 MQ
-        ledgerRpcClient.creditUserDeposit(payload.getTxHash(), payload.getToAddress(), payload.getAmount());
+        ledgerGrpcClient.creditUser(payload.getTxHash(), payload.getToAddress(), payload.getAmount());
         return HookDispatchResult.ok("CREDITED");
     }
 }
@@ -269,72 +290,34 @@ public class ExchangeDepositHook implements DepositArrivalHook {
 
 ---
 
-## 工程模块全景
+## Roadmap
 
-```text
-wallet-central/
-├── wallet-model/          # 领域模型、18 链枚举 (Chain)、多链冷签载荷、双层 RSA 信封与 Hook 验签协议
-├── wallet-dao/            # MyBatis-Plus 实体、Mapper (含 FOR UPDATE 悲观锁账变) 与动态数据源
-├── wallet-support/        # Redis、Redisson 分布式锁与编程式动态 Kafka 消费者容器
-├── wallet-service/        # 清结算核心（入账、提现状态机、自动归集、Gas 补给、Hook SPI 默认实现）
-├── wallet-evm-core/       # 通用 EVM L1/L2 自动装配引擎（零样板代码扩展任意 EVM 兼容链）
-├── wallet-cold/           # 冷钱包安全隔离服务（内存密钥箱、18 链地址生成、secp256k1/Ed25519 离线签名、本地沙箱）
-├── wallet-eth/            # Ethereum & ERC-20 热钱包 Worker
-├── wallet-bsc/            # BNB Smart Chain & BEP-20 热钱包 Worker
-├── wallet-polygon/        # Polygon PoS (ChainId 137) 热钱包 Worker
-├── wallet-arb/            # Arbitrum One (ChainId 42161) 热钱包 Worker
-├── wallet-op/             # Optimism Mainnet (ChainId 10) 热钱包 Worker
-├── wallet-base/           # Base Mainnet (ChainId 8453) 热钱包 Worker
-├── wallet-avax/           # Avalanche C-Chain (ChainId 43114) 热钱包 Worker
-├── wallet-sol/            # Solana & SPL Token 热钱包 Worker
-├── wallet-sui/            # Sui Network & Move Coin 热钱包 Worker
-├── wallet-apt/            # Aptos & Move Coin 热钱包 Worker
-├── wallet-ton/            # The Open Network (Wallet V4R2 & Jettons) 热钱包 Worker
-├── wallet-tron/           # TRON & TRC-20 热钱包 Worker（含带宽/能量动态检测）
-├── wallet-xrp/            # XRP Ledger 热钱包 Worker（含 Partial Payment 防护）
-├── wallet-btc/            # Bitcoin UTXO 热钱包 Worker
-├── wallet-ltc/            # Litecoin UTXO 热钱包 Worker
-├── wallet-doge/           # Dogecoin UTXO 热钱包 Worker
-├── wallet-fil/            # Filecoin 热钱包 Worker（CBOR & Blake2b-256）
-├── wallet-aleo/           # Aleo ZK 热钱包 Worker
-└── docs/                  # 深度架构、Hook SPI 协议文档与生产安全加固手册
-```
+- [x] Air-gap ready dual RSA-2048 envelope + in-memory `AES-256` master key vault
+- [x] Pluggable `HMAC-SHA256` signed HTTP Webhooks & Java SPI hooks
+- [x] Full 18-mainnet key derivation, offline signing, block scanning, withdrawal FSM & auto-sweeping
+- [x] Full-stack RBAC visual operations & financial auditing console (9 core modules)
+- [ ] All-in-one `docker-compose` deployment stack (MySQL + Redis + Kafka + Cold/Hot + Console)
+- [ ] Prometheus + Grafana observability dashboards (block lag, hot wallet balance alerts, sweep metrics)
+- [ ] Gasless atomic sweeping via `CREATE2` / EIP-7702 pre-computed deposit accounts
+- [ ] Threshold Signature Scheme (TSS / MPC) multi-party approval plugin for `wallet-cold`
 
 ---
 
-## 演进路线图 (Roadmap)
+## Documentation
 
-- [x] 冷热分离双层 RSA-2048 信封 + 内存 `AES-256` 主密钥保险箱
-- [x] 可插拔上下游清结算业务钩子（`HMAC-SHA256` Webhook + Java SPI）
-- [x] 18 条主流公链地址派生、离线签名、扫块入账、提现广播与自动归集全覆盖
-- [x] 前后端分离可视化运营审计控制台（9 大核心账务视图）
-- [ ] `docker-compose` 一键全栈容器化编排（MySQL + Redis + Kafka + Cold/Hot + Console）
-- [ ] Prometheus + Grafana 实时可观测性大盘（各链扫块延迟、热钱包余额水位告警、归集成功率）
-- [ ] 基于 EIP-7702 / `CREATE2` 预计算地址的免垫付 Gas 原子归集
-- [ ] TSS / MPC 门限签名冷钱包多签审批插件
+- **[System Architecture & Data Flows](./docs/ARCHITECTURE.md)** ([中文说明](./README.zh-CN.md))
+- **[Hook SPI & Signed Webhook Specification](./docs/HOOK_SPI.md)**
+- **[Production Deployment & Security Hardening Guide](./docs/DEPLOYMENT.md)**
+- **[Security Policy (SECURITY.md)](./SECURITY.md)** · **[Contributing Guide (CONTRIBUTING.md)](./CONTRIBUTING.md)**
 
 ---
 
-## 深度文档导航
+## License & Security Disclaimer
 
-| 文档 | 内容摘要 |
-| --- | --- |
-| **[docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)** | 模块分层设计、冷热密码学信任边界、充提归集完整时序图与 9 张核心数据表字典 |
-| **[docs/HOOK_SPI.md](./docs/HOOK_SPI.md)** | 充值到账回调、提现增量拉取、上链状态回推报文规范与签名校验指南 |
-| **[docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md)** | 生产子网隔离拓扑、OpenSSL 密钥对生成、内存主密钥解锁与 18 链 RPC 参数核对表 |
-| **[SECURITY.md](./SECURITY.md)** | 生产资产安全红线、威胁模型说明与漏洞负责任披露流程 |
-| **[CONTRIBUTING.md](./CONTRIBUTING.md)** | 新公链扩展规范、分支提交约定与本地回归测试指南 |
-
----
-
-## 参与贡献与开源协议
-
-欢迎提交 Issue、新公链适配器或安全改进 PR！在开始编码前请先阅读 **[CONTRIBUTING.md](./CONTRIBUTING.md)**。
-
-本项目基于 **[MIT License](./LICENSE)** 开源。数字资产托管关乎核心资金安全，在部署至生产环境管理真实资产前，请务必详读 **[SECURITY.md](./SECURITY.md)**，严格落实冷钱包网络隔离并执行独立安全审计。
+Released under the **[MIT License](./LICENSE)**. Digital asset custody carries high financial risk — before managing real funds in production, read **[SECURITY.md](./SECURITY.md)**, enforce strict network isolation around `wallet-cold`, rotate all cryptographic keys, and conduct an independent security audit.
 
 ---
 
 <div align="center">
-  <b>如果 Wallet Central 对你的交易所、支付网关或 Web3 项目有帮助，欢迎点亮右上角 ⭐ Star 支持项目持续演进！</b>
+  <b>If Wallet Central helps your exchange, payment gateway, or Web3 product, please give it a ⭐ Star on GitHub!</b>
 </div>

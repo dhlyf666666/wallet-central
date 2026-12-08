@@ -1,0 +1,221 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 760" width="100%" height="100%">
+  <defs>
+    <filter id="cardShadow" x="-2%" y="-2%" width="104%" height="108%">
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0F172A" flood-opacity="0.06"/>
+    </filter>
+  </defs>
+
+  <!-- Browser Window Frame -->
+  <rect width="1280" height="760" rx="12" fill="#F0F2F5" stroke="#CBD5E1" stroke-width="1.5"/>
+  <!-- Top Window Chrome -->
+  <path d="M0 12 Q0 0 12 0 L1268 0 Q1280 0 1280 12 L1280 38 L0 38 Z" fill="#1E293B"/>
+  <circle cx="22" cy="19" r="5.5" fill="#EF4444"/>
+  <circle cx="40" cy="19" r="5.5" fill="#F59E0B"/>
+  <circle cx="58" cy="19" r="5.5" fill="#10B981"/>
+  <rect x="360" y="8" width="560" height="22" rx="5" fill="#0F172A"/>
+  <text x="640" y="23" text-anchor="middle" fill="#94A3B8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11.5">https://wallet-console.internal/index  —  Wallet Central Operations Console</text>
+
+  <!-- Left Dark Sidebar (#304156 Element UI Admin Theme) -->
+  <rect x="0" y="38" width="210" height="722" fill="#304156"/>
+  <!-- Brand Logo Header -->
+  <rect x="0" y="38" width="210" height="50" fill="#2B2F3A"/>
+  <rect x="18" y="51" width="24" height="24" rx="6" fill="#409EFF"/>
+  <text x="30" y="68" text-anchor="middle" fill="#FFFFFF" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" font-size="14" font-weight="800">W</text>
+  <text x="52" y="68" fill="#FFFFFF" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC',sans-serif" font-size="14.5" font-weight="700">Wallet Central</text>
+
+  <!-- Sidebar Menu Items -->
+  <g font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC',sans-serif" font-size="13.5">
+    <!-- Active Dashboard -->
+    <rect x="0" y="88" width="210" height="44" fill="#263445"/>
+    <rect x="0" y="88" width="4" height="44" fill="#409EFF"/>
+    <text x="24" y="115" fill="#409EFF" font-weight="600">◉  首页总览 (Overview)</text>
+
+    <!-- Wallet Management Group Header -->
+    <rect x="0" y="132" width="210" height="44" fill="#304156"/>
+    <text x="24" y="159" fill="#BFCBD9" font-weight="600">❖  钱包管理 (Custody)  ▾</text>
+
+    <!-- Submenus (9 core modules) -->
+    <g fill="#1F2D3D">
+      <rect x="0" y="176" width="210" height="360"/>
+    </g>
+    <g fill="#BFCBD9" font-size="13">
+      <text x="40" y="200">钱包账户 (Accounts)</text>
+      <text x="40" y="240">充值地址 (Addresses)</text>
+      <text x="40" y="280">币种合约 (Coins &amp; Tokens)</text>
+      <text x="40" y="320">充值记录 (Deposits)</text>
+      <text x="40" y="360">提现记录 (Withdrawals)</text>
+      <text x="40" y="400">归集记录 (Sweeping)</text>
+      <text x="40" y="440">账户流水 (Ledger Tx)</text>
+      <text x="40" y="480">手续费转账 (Gas Top-Up)</text>
+      <text x="40" y="520">回调通知 (Webhooks)</text>
+    </g>
+
+    <text x="24" y="566" fill="#BFCBD9">⚙  系统管理 (RBAC)  ▸</text>
+    <text x="24" y="610" fill="#BFCBD9">☷  系统监控 (Monitor)  ▸</text>
+  </g>
+
+  <!-- Top Navbar & TagsView -->
+  <rect x="210" y="38" width="1070" height="50" fill="#FFFFFF"/>
+  <line x1="210" y1="88" x2="1280" y2="88" stroke="#E4E7ED" stroke-width="1"/>
+  <text x="232" y="68" fill="#606266" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC',sans-serif" font-size="13.5">☰   首页  /  多链托管与清结算总览</text>
+  <rect x="1155" y="50" width="102" height="26" rx="13" fill="#ECF5FF" stroke="#D9ECFF"/>
+  <text x="1206" y="67" text-anchor="middle" fill="#409EFF" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" font-size="12" font-weight="600">admin (Online)</text>
+
+  <!-- Route Tabs Bar -->
+  <rect x="210" y="88" width="1070" height="34" fill="#FFFFFF"/>
+  <line x1="210" y1="122" x2="1280" y2="122" stroke="#D8DCE5" stroke-width="1"/>
+  <g transform="translate(226, 94)" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC',sans-serif" font-size="12">
+    <rect x="0" y="0" width="76" height="22" rx="2" fill="#409EFF"/>
+    <text x="38" y="15" text-anchor="middle" fill="#FFFFFF" font-weight="600">● 首页</text>
+    <rect x="84" y="0" width="78" height="22" rx="2" fill="#FFFFFF" stroke="#D8DCE5"/>
+    <text x="123" y="15" text-anchor="middle" fill="#495060">币种合约</text>
+    <rect x="170" y="0" width="78" height="22" rx="2" fill="#FFFFFF" stroke="#D8DCE5"/>
+    <text x="209" y="15" text-anchor="middle" fill="#495060">充值记录</text>
+    <rect x="256" y="0" width="78" height="22" rx="2" fill="#FFFFFF" stroke="#D8DCE5"/>
+    <text x="295" y="15" text-anchor="middle" fill="#495060">提现记录</text>
+    <rect x="342" y="0" width="78" height="22" rx="2" fill="#FFFFFF" stroke="#D8DCE5"/>
+    <text x="381" y="15" text-anchor="middle" fill="#495060">归集记录</text>
+    <rect x="428" y="0" width="78" height="22" rx="2" fill="#FFFFFF" stroke="#D8DCE5"/>
+    <text x="467" y="15" text-anchor="middle" fill="#495060">回调通知</text>
+  </g>
+
+  <!-- Top Row Cards -->
+  <!-- Left Card: 18 Mainnets Custody Intro -->
+  <g transform="translate(228, 138)">
+    <rect width="604" height="236" rx="6" fill="#FFFFFF" stroke="#EBEEF5" filter="url(#cardShadow)"/>
+    <line x1="0" y1="46" x2="604" y2="46" stroke="#EBEEF5"/>
+    <text x="20" y="29" fill="#303133" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC',sans-serif" font-size="15.5" font-weight="700">Wallet Central 多链托管与清结算控制台</text>
+    <rect x="478" y="13" width="108" height="22" rx="4" fill="#F0F9EB" stroke="#E1F3D8"/>
+    <text x="532" y="28" text-anchor="middle" fill="#67C23A" font-family="ui-monospace,SFMono-Regular,Consolas,monospace" font-size="11" font-weight="700">MIT Open Source</text>
+
+    <text x="20" y="72" fill="#606266" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC',sans-serif" font-size="12.5">采用冷热密钥隔离、双层 RSA-2048 离线签名、Kafka 三级异步扫链与 HMAC-SHA256 业务钩子架构。</text>
+    <text x="20" y="96" fill="#303133" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC',sans-serif" font-size="12.5" font-weight="700">已支持 18 条主流公链：</text>
+
+    <!-- 18 Chain Element UI Tags -->
+    <g transform="translate(20, 108)" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" font-size="11" font-weight="600">
+      <rect x="0" y="0" width="90" height="22" rx="3" fill="#FDF6EC" stroke="#FAECD8"/><text x="45" y="15" text-anchor="middle" fill="#E6A23C">BTC · Bitcoin</text>
+      <rect x="96" y="0" width="112" height="22" rx="3" fill="#ECF5FF" stroke="#D9ECFF"/><text x="152" y="15" text-anchor="middle" fill="#409EFF">ETH · ERC-20</text>
+      <rect x="214" y="0" width="102" height="22" rx="3" fill="#F0F9EB" stroke="#E1F3D8"/><text x="265" y="15" text-anchor="middle" fill="#67C23A">SOL · SPL</text>
+      <rect x="322" y="0" width="114" height="22" rx="3" fill="#FDF6EC" stroke="#FAECD8"/><text x="379" y="15" text-anchor="middle" fill="#E6A23C">BNB · BEP-20</text>
+      <rect x="442" y="0" width="114" height="22" rx="3" fill="#FEF0F0" stroke="#FDE2E2"/><text x="499" y="15" text-anchor="middle" fill="#F56C6C">TRX · TRC-20</text>
+
+      <rect x="0" y="28" width="96" height="22" rx="3" fill="#ECF5FF" stroke="#D9ECFF"/><text x="48" y="43" text-anchor="middle" fill="#409EFF">SUI · Move</text>
+      <rect x="102" y="28" width="98" height="22" rx="3" fill="#F4F4F5" stroke="#E9E9EB"/><text x="151" y="43" text-anchor="middle" fill="#909399">APT · Move</text>
+      <rect x="206" y="28" width="108" height="22" rx="3" fill="#ECF5FF" stroke="#D9ECFF"/><text x="260" y="43" text-anchor="middle" fill="#409EFF">TON · Jettons</text>
+      <rect x="320" y="28" width="104" height="22" rx="3" fill="#F4F4F5" stroke="#E9E9EB"/><text x="372" y="43" text-anchor="middle" fill="#909399">XRP · XRPL</text>
+      <rect x="430" y="28" width="66" height="22" rx="3" fill="#F4F4F5" stroke="#E9E9EB"/><text x="463" y="43" text-anchor="middle" fill="#909399">LTC</text>
+      <rect x="502" y="28" width="66" height="22" rx="3" fill="#FDF6EC" stroke="#FAECD8"/><text x="535" y="43" text-anchor="middle" fill="#E6A23C">DOGE</text>
+
+      <rect x="0" y="56" width="84" height="22" rx="3" fill="#ECF5FF" stroke="#D9ECFF"/><text x="42" y="71" text-anchor="middle" fill="#409EFF">POLYGON</text>
+      <rect x="90" y="56" width="94" height="22" rx="3" fill="#ECF5FF" stroke="#D9ECFF"/><text x="137" y="71" text-anchor="middle" fill="#409EFF">ARB · L2</text>
+      <rect x="190" y="56" width="82" height="22" rx="3" fill="#FEF0F0" stroke="#FDE2E2"/><text x="231" y="71" text-anchor="middle" fill="#F56C6C">OP · L2</text>
+      <rect x="278" y="56" width="86" height="22" rx="3" fill="#ECF5FF" stroke="#D9ECFF"/><text x="321" y="71" text-anchor="middle" fill="#409EFF">BASE · L2</text>
+      <rect x="370" y="56" width="66" height="22" rx="3" fill="#FEF0F0" stroke="#FDE2E2"/><text x="403" y="71" text-anchor="middle" fill="#F56C6C">AVAX</text>
+      <rect x="442" y="56" width="58" height="22" rx="3" fill="#F4F4F5" stroke="#E9E9EB"/><text x="471" y="71" text-anchor="middle" fill="#909399">FIL</text>
+      <rect x="506" y="56" width="62" height="22" rx="3" fill="#ECF5FF" stroke="#D9ECFF"/><text x="537" y="71" text-anchor="middle" fill="#409EFF">ALEO</text>
+    </g>
+
+    <!-- Action Buttons -->
+    <g transform="translate(20, 198)" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC',sans-serif" font-size="12" font-weight="600">
+      <rect x="0" y="0" width="86" height="26" rx="4" fill="#409EFF"/><text x="43" y="17" text-anchor="middle" fill="#FFFFFF">钱包账户</text>
+      <rect x="96" y="0" width="86" height="26" rx="4" fill="#67C23A"/><text x="139" y="17" text-anchor="middle" fill="#FFFFFF">充值记录</text>
+      <rect x="192" y="0" width="86" height="26" rx="4" fill="#E6A23C"/><text x="235" y="17" text-anchor="middle" fill="#FFFFFF">提现记录</text>
+      <rect x="288" y="0" width="86" height="26" rx="4" fill="#909399"/><text x="331" y="17" text-anchor="middle" fill="#FFFFFF">钩子通知</text>
+    </g>
+  </g>
+
+  <!-- Right Card: System Tech Stack -->
+  <g transform="translate(848, 138)">
+    <rect width="414" height="236" rx="6" fill="#FFFFFF" stroke="#EBEEF5" filter="url(#cardShadow)"/>
+    <line x1="0" y1="46" x2="414" y2="46" stroke="#EBEEF5"/>
+    <text x="20" y="29" fill="#303133" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC',sans-serif" font-size="15.5" font-weight="700">系统技术架构栈 (Architecture Stack)</text>
+
+    <g font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC',sans-serif" font-size="12.5" fill="#606266">
+      <text x="20" y="74" fill="#303133" font-weight="700">核心清结算引擎</text>
+      <text x="20" y="100">• Java 21 &amp; Spring Boot 3.3</text>
+      <text x="20" y="124">• EVM / SVM / Move / TVM / UTXO</text>
+      <text x="20" y="148">• Apache Kafka 异步扫链流水线</text>
+      <text x="20" y="172">• Redisson 分布式锁与地址缓存</text>
+      <text x="20" y="196">• secp256k1 &amp; Ed25519 冷签隔离</text>
+
+      <text x="222" y="74" fill="#303133" font-weight="700">管理控制台与钩子协议</text>
+      <text x="222" y="100">• Spring Boot 2.5 &amp; Security</text>
+      <text x="222" y="124">• MyBatis-Plus 双栈共享库</text>
+      <text x="222" y="148">• Vue 2.6 + Element UI 2.15</text>
+      <text x="222" y="172">• HMAC-SHA256 Webhook / SPI</text>
+      <text x="222" y="196">• 细粒度 RBAC 与操作审计日志</text>
+    </g>
+  </g>
+
+  <!-- 3x3 Feature Module Cards Grid -->
+  <g transform="translate(228, 392)" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC',sans-serif">
+    <!-- Row 1 -->
+    <g transform="translate(0, 0)">
+      <rect width="334" height="104" rx="6" fill="#FFFFFF" stroke="#EBEEF5" filter="url(#cardShadow)"/>
+      <circle cx="30" cy="32" r="13" fill="#ECF5FF"/><text x="30" y="37" text-anchor="middle" fill="#409EFF" font-size="13" font-weight="700">¥</text>
+      <text x="52" y="37" fill="#303133" font-size="14.5" font-weight="700">钱包账户 (Custody Accounts)</text>
+      <text x="20" y="64" fill="#606266" font-size="12">查看 18 条公链托管充值地址的分户资产余额、币种</text>
+      <text x="20" y="84" fill="#606266" font-size="12">分布与汇总账面状态，支持一键导出财务对账表。</text>
+    </g>
+    <g transform="translate(350, 0)">
+      <rect width="334" height="104" rx="6" fill="#FFFFFF" stroke="#EBEEF5" filter="url(#cardShadow)"/>
+      <circle cx="30" cy="32" r="13" fill="#F0F9EB"/><text x="30" y="37" text-anchor="middle" fill="#67C23A" font-size="13" font-weight="700">⌘</text>
+      <text x="52" y="37" fill="#303133" font-size="14.5" font-weight="700">充值地址 (Address Pool)</text>
+      <text x="20" y="64" fill="#606266" font-size="12">审计冷钱包派生的多链充值地址池与加密状态，底</text>
+      <text x="20" y="84" fill="#606266" font-size="12">层仅保存 AES-256 密文，杜绝明文私钥暴露。</text>
+    </g>
+    <g transform="translate(700, 0)">
+      <rect width="334" height="104" rx="6" fill="#FFFFFF" stroke="#EBEEF5" filter="url(#cardShadow)"/>
+      <circle cx="30" cy="32" r="13" fill="#FDF6EC"/><text x="30" y="37" text-anchor="middle" fill="#E6A23C" font-size="13" font-weight="700">◈</text>
+      <text x="52" y="37" fill="#303133" font-size="14.5" font-weight="700">币种合约 (Coins &amp; Contracts)</text>
+      <text x="20" y="64" fill="#606266" font-size="12">动态配置原生主链币与代币合约地址、精度、入账</text>
+      <text x="20" y="84" fill="#606266" font-size="12">安全确认块数及自动归集最小触发阈值。</text>
+    </g>
+
+    <!-- Row 2 -->
+    <g transform="translate(0, 118)">
+      <rect width="334" height="104" rx="6" fill="#FFFFFF" stroke="#EBEEF5" filter="url(#cardShadow)"/>
+      <circle cx="30" cy="32" r="13" fill="#F0F9EB"/><text x="30" y="37" text-anchor="middle" fill="#67C23A" font-size="13" font-weight="700">↙</text>
+      <text x="52" y="37" fill="#303133" font-size="14.5" font-weight="700">充值记录 (On-Chain Deposits)</text>
+      <text x="20" y="64" fill="#606266" font-size="12">实时检索链上充值入账交易哈希、区块高度、来源</text>
+      <text x="20" y="84" fill="#606266" font-size="12">与目标地址、到账金额及碎片归集完成标记。</text>
+    </g>
+    <g transform="translate(350, 118)">
+      <rect width="334" height="104" rx="6" fill="#FFFFFF" stroke="#EBEEF5" filter="url(#cardShadow)"/>
+      <circle cx="30" cy="32" r="13" fill="#FDF6EC"/><text x="30" y="37" text-anchor="middle" fill="#E6A23C" font-size="13" font-weight="700">↗</text>
+      <text x="52" y="37" fill="#303133" font-size="14.5" font-weight="700">提现记录 (Withdrawal Lifecycle)</text>
+      <text x="20" y="64" fill="#606266" font-size="12">全流程跟踪提现单拉取、离线冷签广播、链上哈希</text>
+      <text x="20" y="84" fill="#606266" font-size="12">回推状态机，支持余额不足预警与异常撤销。</text>
+    </g>
+    <g transform="translate(700, 118)">
+      <rect width="334" height="104" rx="6" fill="#FFFFFF" stroke="#EBEEF5" filter="url(#cardShadow)"/>
+      <circle cx="30" cy="32" r="13" fill="#ECF5FF"/><text x="30" y="37" text-anchor="middle" fill="#409EFF" font-size="13" font-weight="700">⇶</text>
+      <text x="52" y="37" fill="#303133" font-size="14.5" font-weight="700">归集记录 (Auto-Sweeping)</text>
+      <text x="20" y="64" fill="#606266" font-size="12">审计碎片充值分户向冷钱包归集地址发起的链上资</text>
+      <text x="20" y="84" fill="#606266" font-size="12">金汇总交易哈希、归集币种与实到净额。</text>
+    </g>
+
+    <!-- Row 3 -->
+    <g transform="translate(0, 236)">
+      <rect width="334" height="104" rx="6" fill="#FFFFFF" stroke="#EBEEF5" filter="url(#cardShadow)"/>
+      <circle cx="30" cy="32" r="13" fill="#ECF5FF"/><text x="30" y="37" text-anchor="middle" fill="#409EFF" font-size="13" font-weight="700">≡</text>
+      <text x="52" y="37" fill="#303133" font-size="14.5" font-weight="700">账户流水 (Ledger Transactions)</text>
+      <text x="20" y="64" fill="#606266" font-size="12">复式核对每一笔充值入账与自动归集触发的分户余</text>
+      <text x="20" y="84" fill="#606266" font-size="12">额账变明细、关联业务单号及链上矿工费损耗。</text>
+    </g>
+    <g transform="translate(350, 236)">
+      <rect width="334" height="104" rx="6" fill="#FFFFFF" stroke="#EBEEF5" filter="url(#cardShadow)"/>
+      <circle cx="30" cy="32" r="13" fill="#FEF0F0"/><text x="30" y="37" text-anchor="middle" fill="#F56C6C" font-size="13" font-weight="700">⚡</text>
+      <text x="52" y="37" fill="#303133" font-size="14.5" font-weight="700">手续费转账 (Gas Top-Up)</text>
+      <text x="20" y="64" fill="#606266" font-size="12">监控热钱包为缺 Gas 的代币充值地址自动派发主链</text>
+      <text x="20" y="84" fill="#606266" font-size="12">手续费补给的链上交易台账，成本清晰可查。</text>
+    </g>
+    <g transform="translate(700, 236)">
+      <rect width="334" height="104" rx="6" fill="#FFFFFF" stroke="#EBEEF5" filter="url(#cardShadow)"/>
+      <circle cx="30" cy="32" r="13" fill="#F0F9EB"/><text x="30" y="37" text-anchor="middle" fill="#67C23A" font-size="13" font-weight="700">☍</text>
+      <text x="52" y="37" fill="#303133" font-size="14.5" font-weight="700">回调通知 (Webhook Audit)</text>
+      <text x="20" y="64" fill="#606266" font-size="12">追踪 HMAC-SHA256 充值到账钩子投递响应、失败重</text>
+      <text x="20" y="84" fill="#606266" font-size="12">试次数与错误报文，支持运维一键重置重推。</text>
+    </g>
+  </g>
+</svg>

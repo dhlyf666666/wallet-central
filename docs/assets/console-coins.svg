@@ -1,0 +1,220 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="100%" height="100%">
+  <!-- Browser Window Frame -->
+  <rect width="1280" height="720" rx="12" fill="#F0F2F5" stroke="#CBD5E1" stroke-width="1.5"/>
+  <path d="M0 12 Q0 0 12 0 L1268 0 Q1280 0 1280 12 L1280 38 L0 38 Z" fill="#1E293B"/>
+  <circle cx="22" cy="19" r="5.5" fill="#EF4444"/>
+  <circle cx="40" cy="19" r="5.5" fill="#F59E0B"/>
+  <circle cx="58" cy="19" r="5.5" fill="#10B981"/>
+  <rect x="350" y="8" width="580" height="22" rx="5" fill="#0F172A"/>
+  <text x="640" y="23" text-anchor="middle" fill="#94A3B8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11.5">https://wallet-console.internal/wallet/coin  —  18-Chain Coins &amp; Token Contracts Governance</text>
+
+  <!-- Left Dark Sidebar -->
+  <rect x="0" y="38" width="210" height="682" fill="#304156"/>
+  <rect x="0" y="38" width="210" height="50" fill="#2B2F3A"/>
+  <rect x="18" y="51" width="24" height="24" rx="6" fill="#409EFF"/>
+  <text x="30" y="68" text-anchor="middle" fill="#FFFFFF" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" font-size="14" font-weight="800">W</text>
+  <text x="52" y="68" fill="#FFFFFF" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC',sans-serif" font-size="14.5" font-weight="700">Wallet Central</text>
+
+  <g font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC',sans-serif" font-size="13">
+    <text x="24" y="114" fill="#BFCBD9">◉  首页总览 (Overview)</text>
+    <text x="24" y="156" fill="#FFFFFF" font-weight="600">❖  钱包管理 (Custody)  ▾</text>
+    <rect x="0" y="172" width="210" height="364" fill="#1F2D3D"/>
+    <text x="40" y="198" fill="#BFCBD9">钱包账户 (Accounts)</text>
+    <text x="40" y="238" fill="#BFCBD9">充值地址 (Addresses)</text>
+    <rect x="0" y="256" width="210" height="40" fill="#001528"/>
+    <rect x="0" y="256" width="4" height="40" fill="#409EFF"/>
+    <text x="40" y="281" fill="#409EFF" font-weight="700">币种合约 (Coins &amp; Tokens)</text>
+    <text x="40" y="320" fill="#BFCBD9">充值记录 (Deposits)</text>
+    <text x="40" y="360" fill="#BFCBD9">提现记录 (Withdrawals)</text>
+    <text x="40" y="400" fill="#BFCBD9">归集记录 (Sweeping)</text>
+    <text x="40" y="440" fill="#BFCBD9">账户流水 (Ledger Tx)</text>
+    <text x="40" y="480" fill="#BFCBD9">手续费转账 (Gas Top-Up)</text>
+    <text x="40" y="520" fill="#BFCBD9">回调通知 (Webhooks)</text>
+  </g>
+
+  <!-- Top Navbar -->
+  <rect x="210" y="38" width="1070" height="50" fill="#FFFFFF"/>
+  <line x1="210" y1="88" x2="1280" y2="88" stroke="#E4E7ED"/>
+  <text x="232" y="68" fill="#606266" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC',sans-serif" font-size="13.5">☰   首页  /  钱包管理  /  币种合约配置 (Multi-Chain Coins &amp; Contracts)</text>
+
+  <!-- Main Content White Container -->
+  <rect x="226" y="104" width="1038" height="598" rx="6" fill="#FFFFFF" stroke="#EBEEF5"/>
+
+  <!-- Filter Search Bar -->
+  <g transform="translate(246, 122)" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC',sans-serif" font-size="12.5">
+    <text x="0" y="21" fill="#606266" font-weight="600">主链类型</text>
+    <rect x="60" y="2" width="140" height="28" rx="4" fill="#FFFFFF" stroke="#DCDFE6"/>
+    <text x="72" y="21" fill="#303133">全部 (18 Chains)  ▾</text>
+
+    <text x="220" y="21" fill="#606266" font-weight="600">币种名称</text>
+    <rect x="280" y="2" width="140" height="28" rx="4" fill="#FFFFFF" stroke="#DCDFE6"/>
+    <text x="292" y="21" fill="#C0C4CC">ETH / USDT / SOL...</text>
+
+    <text x="440" y="21" fill="#606266" font-weight="600">合约地址</text>
+    <rect x="500" y="2" width="220" height="28" rx="4" fill="#FFFFFF" stroke="#DCDFE6"/>
+    <text x="512" y="21" fill="#C0C4CC">主链币填 0 或代币合约 / Mint</text>
+
+    <rect x="740" y="2" width="68" height="28" rx="4" fill="#409EFF"/>
+    <text x="774" y="20" text-anchor="middle" fill="#FFFFFF" font-weight="600">⌕ 搜索</text>
+    <rect x="818" y="2" width="68" height="28" rx="4" fill="#FFFFFF" stroke="#DCDFE6"/>
+    <text x="852" y="20" text-anchor="middle" fill="#606266">↻ 重置</text>
+  </g>
+
+  <!-- Toolbar Action Buttons -->
+  <g transform="translate(246, 166)" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC',sans-serif" font-size="12" font-weight="600">
+    <rect x="0" y="0" width="68" height="26" rx="3" fill="#ECF5FF" stroke="#B3D8FF"/><text x="34" y="17" text-anchor="middle" fill="#409EFF">+ 新增</text>
+    <rect x="78" y="0" width="68" height="26" rx="3" fill="#F0F9EB" stroke="#C2E7B0"/><text x="112" y="17" text-anchor="middle" fill="#67C23A">✎ 修改</text>
+    <rect x="156" y="0" width="68" height="26" rx="3" fill="#FEF0F0" stroke="#FBC4C4"/><text x="190" y="17" text-anchor="middle" fill="#F56C6C">✕ 删除</text>
+    <rect x="234" y="0" width="68" height="26" rx="3" fill="#FDF6EC" stroke="#F5DAB1"/><text x="268" y="17" text-anchor="middle" fill="#E6A23C">↓ 导出</text>
+  </g>
+
+  <!-- Element UI Data Table -->
+  <g transform="translate(246, 206)" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC',sans-serif" font-size="12.5">
+    <!-- Table Header -->
+    <rect x="0" y="0" width="998" height="40" fill="#F8F8F9"/>
+    <line x1="0" y1="40" x2="998" y2="40" stroke="#DFE6EC"/>
+    <g fill="#515A6E" font-weight="700">
+      <text x="24" y="25">ID</text>
+      <text x="84" y="25">主链 (Chain)</text>
+      <text x="192" y="25">币种 (Symbol)</text>
+      <text x="304" y="25">类型 (Type)</text>
+      <text x="404" y="25">合约地址 / Token Mint / CoinType</text>
+      <text x="688" y="25">精度</text>
+      <text x="748" y="25">确认块数</text>
+      <text x="832" y="25">最小归集阈值</text>
+      <text x="936" y="25">操作</text>
+    </g>
+
+    <!-- Rows (10 Representative Main & Token Coins across 18 Chains) -->
+    <!-- Row 1: ETH -->
+    <g transform="translate(0, 40)">
+      <line x1="0" y1="40" x2="998" y2="40" stroke="#EBEEF5"/>
+      <text x="24" y="25" fill="#606266">1</text>
+      <rect x="84" y="9" width="52" height="22" rx="3" fill="#ECF5FF" stroke="#D9ECFF"/><text x="110" y="24" text-anchor="middle" fill="#409EFF" font-size="11.5" font-weight="700">ETH</text>
+      <text x="192" y="25" fill="#303133" font-weight="600">ETH</text>
+      <rect x="304" y="10" width="54" height="20" rx="3" fill="#F0F9EB"/><text x="331" y="24" text-anchor="middle" fill="#67C23A" font-size="11">main</text>
+      <text x="404" y="25" fill="#909399" font-family="ui-monospace,Consolas,monospace">0 (Native Mainnet Coin)</text>
+      <text x="696" y="25" fill="#606266">18</text>
+      <text x="764" y="25" fill="#606266">12</text>
+      <text x="832" y="25" fill="#303133" font-family="ui-monospace,Consolas,monospace">0.050000</text>
+      <text x="928" y="25" fill="#409EFF">修改  删除</text>
+    </g>
+    <!-- Row 2: USDT ERC20 -->
+    <g transform="translate(0, 80)">
+      <rect x="0" y="0" width="998" height="40" fill="#FAFAFA"/>
+      <line x1="0" y1="40" x2="998" y2="40" stroke="#EBEEF5"/>
+      <text x="24" y="25" fill="#606266">19</text>
+      <rect x="84" y="9" width="52" height="22" rx="3" fill="#ECF5FF" stroke="#D9ECFF"/><text x="110" y="24" text-anchor="middle" fill="#409EFF" font-size="11.5" font-weight="700">ETH</text>
+      <text x="192" y="25" fill="#303133" font-weight="600">USDT</text>
+      <rect x="304" y="10" width="54" height="20" rx="3" fill="#FDF6EC"/><text x="331" y="24" text-anchor="middle" fill="#E6A23C" font-size="11">token</text>
+      <text x="404" y="25" fill="#606266" font-family="ui-monospace,Consolas,monospace" font-size="11.5">0xdAC17F958D2ee523a2206206994597C13D831ec7</text>
+      <text x="696" y="25" fill="#606266">6</text>
+      <text x="764" y="25" fill="#606266">12</text>
+      <text x="832" y="25" fill="#303133" font-family="ui-monospace,Consolas,monospace">50.000000</text>
+      <text x="928" y="25" fill="#409EFF">修改  删除</text>
+    </g>
+    <!-- Row 3: SOL -->
+    <g transform="translate(0, 120)">
+      <line x1="0" y1="40" x2="998" y2="40" stroke="#EBEEF5"/>
+      <text x="24" y="25" fill="#606266">7</text>
+      <rect x="84" y="9" width="52" height="22" rx="3" fill="#F0F9EB" stroke="#E1F3D8"/><text x="110" y="24" text-anchor="middle" fill="#67C23A" font-size="11.5" font-weight="700">SOL</text>
+      <text x="192" y="25" fill="#303133" font-weight="600">SOL</text>
+      <rect x="304" y="10" width="54" height="20" rx="3" fill="#F0F9EB"/><text x="331" y="24" text-anchor="middle" fill="#67C23A" font-size="11">main</text>
+      <text x="404" y="25" fill="#909399" font-family="ui-monospace,Consolas,monospace">0 (Solana Native Lamports)</text>
+      <text x="696" y="25" fill="#606266">9</text>
+      <text x="764" y="25" fill="#606266">32</text>
+      <text x="832" y="25" fill="#303133" font-family="ui-monospace,Consolas,monospace">0.100000</text>
+      <text x="928" y="25" fill="#409EFF">修改  删除</text>
+    </g>
+    <!-- Row 4: USDC SPL -->
+    <g transform="translate(0, 160)">
+      <rect x="0" y="0" width="998" height="40" fill="#FAFAFA"/>
+      <line x1="0" y1="40" x2="998" y2="40" stroke="#EBEEF5"/>
+      <text x="24" y="25" fill="#606266">20</text>
+      <rect x="84" y="9" width="52" height="22" rx="3" fill="#F0F9EB" stroke="#E1F3D8"/><text x="110" y="24" text-anchor="middle" fill="#67C23A" font-size="11.5" font-weight="700">SOL</text>
+      <text x="192" y="25" fill="#303133" font-weight="600">USDC</text>
+      <rect x="304" y="10" width="54" height="20" rx="3" fill="#FDF6EC"/><text x="331" y="24" text-anchor="middle" fill="#E6A23C" font-size="11">token</text>
+      <text x="404" y="25" fill="#606266" font-family="ui-monospace,Consolas,monospace" font-size="11.5">EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v</text>
+      <text x="696" y="25" fill="#606266">6</text>
+      <text x="764" y="25" fill="#606266">32</text>
+      <text x="832" y="25" fill="#303133" font-family="ui-monospace,Consolas,monospace">20.000000</text>
+      <text x="928" y="25" fill="#409EFF">修改  删除</text>
+    </g>
+    <!-- Row 5: TRX / USDT-TRC20 -->
+    <g transform="translate(0, 200)">
+      <line x1="0" y1="40" x2="998" y2="40" stroke="#EBEEF5"/>
+      <text x="24" y="25" fill="#606266">21</text>
+      <rect x="84" y="9" width="52" height="22" rx="3" fill="#FEF0F0" stroke="#FDE2E2"/><text x="110" y="24" text-anchor="middle" fill="#F56C6C" font-size="11.5" font-weight="700">TRX</text>
+      <text x="192" y="25" fill="#303133" font-weight="600">USDT</text>
+      <rect x="304" y="10" width="54" height="20" rx="3" fill="#FDF6EC"/><text x="331" y="24" text-anchor="middle" fill="#E6A23C" font-size="11">token</text>
+      <text x="404" y="25" fill="#606266" font-family="ui-monospace,Consolas,monospace" font-size="11.5">TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t</text>
+      <text x="696" y="25" fill="#606266">6</text>
+      <text x="764" y="25" fill="#606266">19</text>
+      <text x="832" y="25" fill="#303133" font-family="ui-monospace,Consolas,monospace">20.000000</text>
+      <text x="928" y="25" fill="#409EFF">修改  删除</text>
+    </g>
+    <!-- Row 6: SUI -->
+    <g transform="translate(0, 240)">
+      <rect x="0" y="0" width="998" height="40" fill="#FAFAFA"/>
+      <line x1="0" y1="40" x2="998" y2="40" stroke="#EBEEF5"/>
+      <text x="24" y="25" fill="#606266">8</text>
+      <rect x="84" y="9" width="52" height="22" rx="3" fill="#ECF5FF" stroke="#D9ECFF"/><text x="110" y="24" text-anchor="middle" fill="#409EFF" font-size="11.5" font-weight="700">SUI</text>
+      <text x="192" y="25" fill="#303133" font-weight="600">SUI</text>
+      <rect x="304" y="10" width="54" height="20" rx="3" fill="#F0F9EB"/><text x="331" y="24" text-anchor="middle" fill="#67C23A" font-size="11">main</text>
+      <text x="404" y="25" fill="#909399" font-family="ui-monospace,Consolas,monospace">0 (0x2::sui::SUI)</text>
+      <text x="696" y="25" fill="#606266">9</text>
+      <text x="764" y="25" fill="#606266">5</text>
+      <text x="832" y="25" fill="#303133" font-family="ui-monospace,Consolas,monospace">1.000000</text>
+      <text x="928" y="25" fill="#409EFF">修改  删除</text>
+    </g>
+    <!-- Row 7: TON -->
+    <g transform="translate(0, 280)">
+      <line x1="0" y1="40" x2="998" y2="40" stroke="#EBEEF5"/>
+      <text x="24" y="25" fill="#606266">10</text>
+      <rect x="84" y="9" width="52" height="22" rx="3" fill="#ECF5FF" stroke="#D9ECFF"/><text x="110" y="24" text-anchor="middle" fill="#409EFF" font-size="11.5" font-weight="700">TON</text>
+      <text x="192" y="25" fill="#303133" font-weight="600">TON</text>
+      <rect x="304" y="10" width="54" height="20" rx="3" fill="#F0F9EB"/><text x="331" y="24" text-anchor="middle" fill="#67C23A" font-size="11">main</text>
+      <text x="404" y="25" fill="#909399" font-family="ui-monospace,Consolas,monospace">0 (TON Wallet V4R2)</text>
+      <text x="696" y="25" fill="#606266">9</text>
+      <text x="764" y="25" fill="#606266">3</text>
+      <text x="832" y="25" fill="#303133" font-family="ui-monospace,Consolas,monospace">1.000000</text>
+      <text x="928" y="25" fill="#409EFF">修改  删除</text>
+    </g>
+    <!-- Row 8: ARB -->
+    <g transform="translate(0, 320)">
+      <rect x="0" y="0" width="998" height="40" fill="#FAFAFA"/>
+      <line x1="0" y1="40" x2="998" y2="40" stroke="#EBEEF5"/>
+      <text x="24" y="25" fill="#606266">15</text>
+      <rect x="84" y="9" width="52" height="22" rx="3" fill="#ECF5FF" stroke="#D9ECFF"/><text x="110" y="24" text-anchor="middle" fill="#409EFF" font-size="11.5" font-weight="700">ARB</text>
+      <text x="192" y="25" fill="#303133" font-weight="600">ETH</text>
+      <rect x="304" y="10" width="54" height="20" rx="3" fill="#F0F9EB"/><text x="331" y="24" text-anchor="middle" fill="#67C23A" font-size="11">main</text>
+      <text x="404" y="25" fill="#909399" font-family="ui-monospace,Consolas,monospace">0 (Arbitrum One ChainId 42161)</text>
+      <text x="696" y="25" fill="#606266">18</text>
+      <text x="764" y="25" fill="#606266">12</text>
+      <text x="832" y="25" fill="#303133" font-family="ui-monospace,Consolas,monospace">0.010000</text>
+      <text x="928" y="25" fill="#409EFF">修改  删除</text>
+    </g>
+    <!-- Row 9: BTC -->
+    <g transform="translate(0, 360)">
+      <line x1="0" y1="40" x2="998" y2="40" stroke="#EBEEF5"/>
+      <text x="24" y="25" fill="#606266">4</text>
+      <rect x="84" y="9" width="52" height="22" rx="3" fill="#FDF6EC" stroke="#FAECD8"/><text x="110" y="24" text-anchor="middle" fill="#E6A23C" font-size="11.5" font-weight="700">BTC</text>
+      <text x="192" y="25" fill="#303133" font-weight="600">BTC</text>
+      <rect x="304" y="10" width="54" height="20" rx="3" fill="#F0F9EB"/><text x="331" y="24" text-anchor="middle" fill="#67C23A" font-size="11">main</text>
+      <text x="404" y="25" fill="#909399" font-family="ui-monospace,Consolas,monospace">0 (Bitcoin Mainnet UTXO)</text>
+      <text x="696" y="25" fill="#606266">8</text>
+      <text x="764" y="25" fill="#606266">3</text>
+      <text x="832" y="25" fill="#303133" font-family="ui-monospace,Consolas,monospace">0.001000</text>
+      <text x="928" y="25" fill="#409EFF">修改  删除</text>
+    </g>
+  </g>
+
+  <!-- Pagination Footer -->
+  <g transform="translate(830, 660)" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC',sans-serif" font-size="12" fill="#606266">
+    <text x="0" y="18">共 24 条币种配置</text>
+    <rect x="108" y="0" width="68" height="26" rx="3" fill="#FFFFFF" stroke="#DCDFE6"/><text x="142" y="17" text-anchor="middle">10条/页 ▾</text>
+    <rect x="186" y="0" width="26" height="26" rx="3" fill="#409EFF"/><text x="199" y="17" text-anchor="middle" fill="#FFFFFF" font-weight="700">1</text>
+    <rect x="218" y="0" width="26" height="26" rx="3" fill="#F4F4F5"/><text x="231" y="17" text-anchor="middle">2</text>
+    <rect x="250" y="0" width="26" height="26" rx="3" fill="#F4F4F5"/><text x="263" y="17" text-anchor="middle">3</text>
+  </g>
+</svg>

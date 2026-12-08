@@ -26,6 +26,7 @@
   <a href="#全景架构与安全模型">全景架构</a> ·
   <a href="#5-分钟零节点沙箱体验">5 分钟极速体验</a> ·
   <a href="#30-秒对接你的业务系统">业务钩子接入</a> ·
+  <a href="#赞助与支持">赞助支持</a> ·
   <a href="./docs/DEPLOYMENT.md">生产部署手册</a>
 </p>
 
@@ -308,6 +309,23 @@ public class ExchangeDepositHook implements DepositArrivalHook {
 | **[docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md)** | 生产子网隔离拓扑、OpenSSL 密钥对生成、内存主密钥解锁与 18 链 RPC 参数核对表 |
 | **[SECURITY.md](./SECURITY.md)** | 生产资产安全红线、威胁模型说明与漏洞负责任披露流程 |
 | **[CONTRIBUTING.md](./CONTRIBUTING.md)** | 新公链扩展规范、分支提交约定与本地回归测试指南 |
+
+---
+
+## 赞助与支持
+
+如果 Wallet Central 帮你的团队节省了数月的多链托管研发周期，或正在支撑你的业务系统稳定运行，欢迎通过波场网络赞助支持本项目的持续迭代与多链维护：
+
+- **支持网络**：`TRON 波场网络 (TRC-20 / TRX)`（仅支持 TRON 网络资产收款，如 `USDT-TRC20` / `TRX`）
+- **赞助地址**：
+
+```text
+TAyjKbXhFkoiX3LfXjXXyiYJvs6tsq9uzu
+```
+
+<div align="center">
+  <img src="./docs/assets/sponsor-tron.png" alt="TRON 赞助收款二维码" width="260" />
+</div>
 
 ---
 

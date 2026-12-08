@@ -26,6 +26,7 @@
   <a href="#system-architecture--security-model">Architecture</a> ·
   <a href="#5-minute-zero-node-sandbox">5-Min Sandbox</a> ·
   <a href="#30-second-business-integration">Hook SPI</a> ·
+  <a href="#sponsor--support">Sponsor</a> ·
   <a href="./README.zh-CN.md">中文文档</a>
 </p>
 
@@ -309,6 +310,23 @@ public class CustomExchangeDepositHook implements DepositArrivalHook {
 - **[Hook SPI & Signed Webhook Specification](./docs/HOOK_SPI.md)**
 - **[Production Deployment & Security Hardening Guide](./docs/DEPLOYMENT.md)**
 - **[Security Policy (SECURITY.md)](./SECURITY.md)** · **[Contributing Guide (CONTRIBUTING.md)](./CONTRIBUTING.md)**
+
+---
+
+## Sponsor & Support
+
+If Wallet Central saves your team months of blockchain custody R&D or powers your production business, consider sponsoring ongoing multi-chain maintenance and open-source development:
+
+- **Network:** `TRON (TRC-20 / TRX)` *(TRON network assets only, e.g., USDT-TRC20 / TRX)*
+- **Address:**
+
+```text
+TAyjKbXhFkoiX3LfXjXXyiYJvs6tsq9uzu
+```
+
+<div align="center">
+  <img src="./docs/assets/sponsor-tron.png" alt="TRON Sponsor QR Code" width="260" />
+</div>
 
 ---
 

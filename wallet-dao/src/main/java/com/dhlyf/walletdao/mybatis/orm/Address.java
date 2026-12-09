@@ -4,7 +4,6 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
-import lombok.ToString;
 
 import java.util.Date;
 
@@ -12,19 +11,16 @@ import java.util.Date;
 @TableName("address")
 public class Address {
 
-    //id
     @TableId(value = "id", type = IdType.ASSIGN_ID)
     private Long id;
-    //地址
+    /** 链上公开充值地址 */
     private String address;
-    //私钥
-    @ToString.Exclude
-    private String privateKey;
-    //创建时间
+    /** BIP-44 / SLIP-0010 派生路径引用（私钥永不离开冷库 Keystore V3） */
+    private String hdPath;
+    /** 公钥 SHA-256 短指纹 */
+    private String keyFingerprint;
     private Date ctime;
-    //更新时间
     private Date mtime;
-
     private String chainType;
 
 }

@@ -58,11 +58,11 @@ Teams building crypto exchanges, Web3 payment gateways, or institutional treasur
 <table>
   <tr>
     <td width="50%" valign="top">
-      <h3>🔐 True Hot/Cold Key Isolation &amp; Dual-Curve Signing</h3>
+      <h3>🔐 Zero-Private-Key DB &amp; Keystore V3 HD Enclave</h3>
       <ul>
-        <li><b>In-Memory Master Key Vault</b>: The cold enclave (<code>wallet-cold</code>) derives an <code>AES-256</code> key from an operator-injected master secret in RAM; MySQL only stores <code>AES:...</code> ciphertexts.</li>
-        <li><b>Dual RSA-2048 Envelope</b>: Every signing request is authenticated with the hot worker's RSA private key, encrypted with the cold enclave's RSA public key, and sealed with a BCrypt digest.</li>
-        <li><b>Dual Elliptic Curves</b>: Native offline transaction builders for both <code>secp256k1</code> and <code>Ed25519</code> ecosystems.</li>
+        <li><b>Encrypted Keystore V3 + HD Vault</b>: <code>wallet-cold</code> seals a 512-bit Master Seed inside a POSIX <code>0600</code> Keystore V3 (<code>PBKDF2-HMAC-SHA512</code> 210,000 iter + <code>AES-256-GCM</code>) and deterministically derives all 18 chains via <code>BIP-32/BIP-44</code> &amp; <code>SLIP-0010</code>.</li>
+        <li><b>Zero Keys in MySQL / Hot Hosts / Network</b>: MySQL <code>address</code> and all 18 hot workers store <b>only public addresses &amp; HD paths</b> — zero private keys (neither plaintext nor ciphertext) ever touch DB or cross the network.</li>
+        <li><b>Anti-Replay Dual RSA-2048 Envelope</b>: Signing requests send only unsigned payloads + <code>fromAddress</code>, guarded by dual RSA-2048, BCrypt digest, and one-time nonce replay protection.</li>
       </ul>
     </td>
     <td width="50%" valign="top">
@@ -181,8 +181,8 @@ flowchart TB
     end
 
     subgraph ColdZone["Cold Signing Enclave — Subnet B (No Public Egress · Allowlisted Inbound Only)"]
-        VAULT["In-Memory Master Key Vault<br/>(AES-256 Derived in RAM)"]
-        SIGNER["18-Chain Key Generator & Offline Signer<br/>(secp256k1 + Ed25519)"]
+        VAULT["Encrypted Keystore V3 (0600)<br/>PBKDF2-HMAC-SHA512 + AES-256-GCM"]
+        SIGNER["BIP-32 / BIP-44 / SLIP-0010 HD Signer<br/>(secp256k1 + Ed25519 · Transient RAM Wipe)"]
     end
 
     subgraph AdminConsole["Visual Operations & Audit Console"]
@@ -198,10 +198,10 @@ flowchart TB
     WORKERS <--> KAFKA
     WORKERS <--> REDIS
     CORE <--> MYSQL
-    WORKERS -->|"1. Dual RSA-2048 + BCrypt Unsigned Payload"| SIGNER
-    SIGNER <-->|"2. Decrypt AES:... Key in RAM"| VAULT
+    WORKERS -->|"1. Dual RSA-2048 + Nonce (Unsigned Tx + Public fromAddress Only)"| SIGNER
+    SIGNER <-->|"2. Derive Transient Child Key in RAM & Zeroize"| VAULT
     SIGNER -->|"3. Return Signed Raw Tx Hex / Base64 Only"| WORKERS
-    SIGNER -->|"Store AES-256 Encrypted Key"| MYSQL
+    SIGNER -->|"Store Public Address & HD Path Only (Zero Keys)"| MYSQL
     WORKERS <-->|"Scan Blocks & Broadcast Raw Tx"| RPC
     VUE <--> ADMIN
     ADMIN <--> MYSQL

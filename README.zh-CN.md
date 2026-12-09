@@ -58,11 +58,11 @@
 <table>
   <tr>
     <td width="50%" valign="top">
-      <h3>🔐 真·冷热密钥隔离与双曲线冷签</h3>
+      <h3>🔐 Keystore V3 密封金库与数据库/热端零私钥架构</h3>
       <ul>
-        <li><b>主密钥仅驻内存</b>：冷钱包 <code>wallet-cold</code> 启动后由管理员注入主口令派生 <code>AES-256</code> 密钥，数据库仅存 <code>AES:...</code> 密文。</li>
-        <li><b>双向 RSA-2048 信封</b>：热钱包请求经「热端私钥签名 + 冷端公钥加密 + BCrypt 摘要」三重保护，防篡改、防伪造请求源。</li>
-        <li><b>双椭圆曲线全覆盖</b>：同时内置 <code>secp256k1</code> 与 <code>Ed25519</code> 离线交易构造器，热端永远接触不到用户明文私钥。</li>
+        <li><b>Keystore V3 + HD 分层确定性派生</b>：冷库 <code>wallet-cold</code> 采用 <code>PBKDF2-HMAC-SHA512</code>（210,000 次迭代）+ <code>AES-256-GCM</code> 密封 512-bit 主种子，按 <code>BIP-32/BIP-44</code> 与 <code>SLIP-0010</code> 派生全部 18 链充值与热钱包密钥，签名后瞬态擦除内存。</li>
+        <li><b>数据库与热端 100% 零私钥</b>：MySQL <code>address</code> 表与 18 个热钱包节点<b>仅保存公开地址与 HD 路径引用</b>（既无明文私钥，亦无私钥密文），私钥永不跨网传输。</li>
+        <li><b>防重放双层 RSA-2048 信封</b>：签名请求仅携带公开 <code>fromAddress</code> 与待签交易，叠加双层 RSA-2048 + 时间窗一次性 Nonce 防重放保护。</li>
       </ul>
     </td>
     <td width="50%" valign="top">
@@ -181,8 +181,8 @@ flowchart TB
     end
 
     subgraph ColdZone["冷钱包安全隔离区 Subnet B (禁公网出站 · 仅开放内网白名单)"]
-        VAULT["内存主密钥保险箱<br/>(In-Memory AES-256 Key Vault)"]
-        SIGNER["18 链密钥派生 & 离线交易签名器<br/>(secp256k1 + Ed25519)"]
+        VAULT["Encrypted Keystore V3 (0600)<br/>PBKDF2-HMAC-SHA512 + AES-256-GCM"]
+        SIGNER["BIP-32 / BIP-44 / SLIP-0010 HD 离线签名器<br/>(secp256k1 + Ed25519 · 签名后瞬态擦除内存)"]
     end
 
     subgraph AdminConsole["可视化运营与风控后台"]
@@ -198,10 +198,10 @@ flowchart TB
     WORKERS <--> KAFKA
     WORKERS <--> REDIS
     CORE <--> MYSQL
-    WORKERS -->|"① 双层 RSA-2048 + BCrypt 加密待签参数"| SIGNER
-    SIGNER <-->|"② 内存实时解密 AES 密文私钥"| VAULT
+    WORKERS -->|"① 双层 RSA-2048 + 防重放 Nonce (仅传公开 fromAddress 与待签交易)"| SIGNER
+    SIGNER <-->|"② 内存瞬态派生子私钥并立即清零"| VAULT
     SIGNER -->|"③ 仅返回已签名 Raw Tx Hex / Base64"| WORKERS
-    SIGNER -->|"AES:... 密文私钥落盘"| MYSQL
+    SIGNER -->|"仅落库公开地址与 HD 路径 (零私钥)"| MYSQL
     WORKERS <-->|"区块拉取 & 广播上链"| RPC
     VUE <--> ADMIN
     ADMIN <--> MYSQL

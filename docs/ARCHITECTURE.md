@@ -18,17 +18,18 @@
 
 ---
 
-## 2. 冷热钱包密码学信任边界
+## 2. 冷热钱包密码学信任边界（零私钥数据库与 Keystore V3 HD 隔离）
 
-1. **私钥生成与静态存储加密**
-   - 用户充值地址由 `wallet-cold` 生成（覆盖 `secp256k1` 与 `Ed25519` 双椭圆曲线体系），使用仅驻留于冷钱包内存的主密钥（经 `SHA-256` 派生 256-bit `AES` 密钥）对原始私钥加密，添加 `AES:` 前缀后写入 `address.private_key`。
-   - 热钱包与数据库管理员即使读取 `address` 表，也无法还原明文私钥。
-2. **冷热传输层双向非对称保护（`CoolWalletFormatParam`）**
-   - 热钱包发起签名请求时：
-     1. 将待签交易参数按字段字典序拼接，附加上共享混淆盐 `REQUEST_MD5_SIGN_KEY`，计算 `BCrypt` 摘要写入 `sign` 字段；
-     2. 使用热钱包自身私钥 `REQUEST_PRIVATE_KEY` 执行内层 RSA 加密（身份认证，防伪造请求源）；
-     3. 使用冷钱包公钥 `COOL_PUBLIC_KEY` 执行外层 RSA 加密（机密性保护，仅冷钱包可解）。
-   - 冷钱包收到 `RequestData` 后执行逆向双层解密与 `BCrypt.checkpw` 校验，校验通过后在内存中解密 `AES:...` 私钥并完成离线签名（EVM EIP-155 RLP、Solana Ed25519 Wire、Sui Blake2b-256 Intent、Aptos BCS Ed25519、TON V4R2 BOC、XRPL SHA-512Half、TRON Protobuf、BTC/LTC/DOGE Double-SHA256、Filecoin Blake2b-256），仅向热钱包返回已签名的原始交易字节流。
+1. **BIP-32 / BIP-44 / SLIP-0010 分层确定性派生与 Keystore V3 密封存储**
+   - `wallet-cold` 采用机构级 **Encrypted Keystore V3** 规范（`~/.wallet-central/cold-vault/keystore.v3.json`，POSIX `0600` 权限）：操作员口令经 **`PBKDF2-HMAC-SHA512`（210,000 次迭代 + 256-bit 随机盐）** 派生 256-bit KEK，以 **`AES-256-GCM`（96-bit 随机 IV + 128-bit 认证标签 + AAD 绑定）** 密封 512-bit 主种子（Master Seed），口令与 KEK 永不落盘且用完即清零。
+   - 全部 18 条公链按 **SLIP-0044** 独立 CoinType 严格密码学隔离：`secp256k1` 公链遵循 **BIP-32 / BIP-44**（`m/44'/{coinType}'/{account}'/0/{index}`），`Ed25519` 公链遵循 **SLIP-0010** 全硬化派生（`m/44'/{coinType}'/{account}'/{index}'`）；其中 `account = 0` 派生用户充值地址，`account = 1` 派生各链热钱包出金地址。
+   - **业务数据库与热钱包节点 100% 零私钥**：MySQL `manage.address` 表仅存储公开地址 `address`、HD 派生路径 `hd_path` 与公钥指纹 `key_fingerprint`（**既无明文私钥，亦无私钥密文**）；全部 18 个热钱包 Worker 配置文件均只配置公开地址 `hotWalletAddress`，彻底杜绝数据库拖库或热钱包宿主机沦陷导致的私钥泄露。
+2. **冷热传输层零私钥双向非对称保护（`CoolWalletFormatParam`）**
+   - 热钱包发起签名请求时，**仅传输公开 `fromAddress` 与未签名交易参数（严禁跨网传输任何私钥）**：
+     1. 自动注入时间戳 `_ts` 与一次性随机 `_nonce`（5 分钟时间窗 + 防重放缓存），附加上共享签名盐计算 `BCrypt` 摘要；
+     2. 使用热钱包自身私钥 `REQUEST_PRIVATE_KEY` 执行内层 RSA-2048 签名加密（身份认证，防伪造请求源）；
+     3. 使用冷钱包公钥 `COOL_PUBLIC_KEY` 执行外层 RSA-2048 信封加密（机密性保护，仅冷钱包可解）。
+   - 冷钱包验签通过后，在受控内存内根据 `(chain, fromAddress)` 瞬态派生 32 字节子私钥完成离线签名，并在 `finally` 块中立即调用 `Arrays.fill(keyBytes, (byte) 0)` 擦除内存私钥，仅向热钱包返回已签名的原始交易字节流。
 
 ---
 
@@ -88,7 +89,7 @@ sequenceDiagram
 ### 3.3 充值账户自动归集与手续费补给
 
 1. 定时任务调用 `CollectServiceImpl.collectAccount()`，遍历当前公链所有配置币种（`coin`），筛选 `account.balance >= coin.min_collect_amount` 的充值账户。
-2. **主链币归集（`type = main`）**：实时估算链上 Gas 费用 `fee`，扣减账面余额并生成 `collect` 类型的 `account_transaction`，携带数据库中的 `AES:...` 加密私钥请求冷钱包签名，将 `balance - fee` 全额归集至 `wallet.collectAddress` 并写入 `collect` 表。
+2. **主链币归集（`type = main`）**：实时估算链上 Gas 费用 `fee`，全额扣减账面余额归零并生成 `collect` 类型的 `account_transaction`，仅携带充值地址公开 `fromAddress` 请求冷库 Keystore V3 瞬态派生子私钥完成离线签名，将 `balance - fee` 全额归集至 `wallet.collectAddress` 并写入 `collect` 表。
 3. **合约代币归集（`type = token`）**：先检查充值地址上的主链币余额是否足以支付合约转账 Gas（或 TRON 带宽/能量）；若主链币不足，自动由热钱包向该地址打入所需手续费并记录 `fee_transfer` 表，待下一周期 Gas 到账后执行代币归集。
 
 ---
@@ -98,7 +99,7 @@ sequenceDiagram
 | 表名 | 用途 | 关键字段说明 |
 | --- | --- | --- |
 | `coin` | 币种与代币合约配置 | `chain_type`（主链）、`type`（`main` 主链币 / `token` 代币）、`address`（合约地址，主链币为 `"0"`）、`coin_decimals`、`min_collect_amount` |
-| `address` | 托管充值地址池 | `chain_type`、`address`、`private_key`（冷钱包 `AES:...` 密文） |
+| `address` | 托管充值地址池（零私钥） | `chain_type`、`address`（公开地址）、`hd_path`（BIP-44 / SLIP-0010 派生路径）、`key_fingerprint`（公钥指纹） |
 | `account` | 地址资产分户账 | `coin_id`、`coin_name`、`address`、`balance`（支持 `FOR UPDATE` 行级锁更新） |
 | `account_transaction` | 账变流水明细 | `account_id`、`type`（`deposit` / `collect`）、`ref_id`、`amount`、`real_amount`、`fee` |
 | `deposit` | 链上充值记录 | `hash`（唯一索引幂等防重）、`from_address`、`to_address`、`amount`、`block_number`、`status` |

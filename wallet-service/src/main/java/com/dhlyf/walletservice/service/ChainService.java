@@ -18,11 +18,11 @@ public interface ChainService {
         return "";
     };
 
-    default String transfer(String address, BigDecimal amount, String fromAddress, String fromPrivateKey){
+    default String transfer(String address, BigDecimal amount, String fromAddress){
         return "";
     };
 
-    default String transferToken(String contract, Integer coinDecimals, String address, BigDecimal amount, String fromAddress, String fromPrivateKey){
+    default String transferToken(String contract, Integer coinDecimals, String address, BigDecimal amount, String fromAddress){
         return "";
     };
 

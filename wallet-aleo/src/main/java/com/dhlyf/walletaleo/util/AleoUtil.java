@@ -26,10 +26,6 @@ public class AleoUtil {
 
     private static final String hotWalletAddress = SpringContextUtil.getProperty("hot.wallet.address");
 
-    private static final String hotWalletPrivateKey = SpringContextUtil.getProperty("hot.wallet.privatekey");
-
-
-
     public static String getHotWalletAddress() {
         return hotWalletAddress;
     }
@@ -38,7 +34,6 @@ public class AleoUtil {
         String url = rpcHttpUrl + "/mainnet/latest/height";
         log.info("url={}", url);
         HttpResponse response = HttpUtil.createGet(url)
-//                .setHttpProxy("172.20.6.59", 3128)
                 .execute();
         String height = response.body();
         return Long.valueOf(height);
@@ -48,7 +43,6 @@ public class AleoUtil {
         String url = rpcHttpUrl + "/mainnet/block/"+ blockNumber + "/transactions";
         log.info("url={}", url);
         HttpResponse response = HttpUtil.createGet(url)
-//                .setHttpProxy("172.20.6.59", 3128)
                 .execute();
         String transactionStr = response.body();
         if(ObjectUtils.isEmpty(transactionStr)){
@@ -66,16 +60,18 @@ public class AleoUtil {
     }
 
     public static String transferRaw(String address, BigDecimal amount) {
+        return transferRaw(address, amount, hotWalletAddress);
+    }
+
+    public static String transferRaw(String address, BigDecimal amount, String fromAddress) {
         JSONObject requestData = new JSONObject();
-        requestData.put("from_address",hotWalletAddress);
-        requestData.put("private_key",hotWalletPrivateKey);
-        requestData.put("amount",amount.stripTrailingZeros().toPlainString());
-        requestData.put("to_address",address);
+        requestData.put("from_address", fromAddress);
+        requestData.put("amount", amount.stripTrailingZeros().toPlainString());
+        requestData.put("to_address", address);
         String rawSign = HttpUtil.createPost(coolWalletUrl+"/sign")
                 .header("Content-Type", "application/json")
                 .body(requestData.toJSONString())
                 .execute().body();
-
 
         log.info("transferRaw request {}",requestData.toJSONString());
         log.info("transferRaw rawSign {}",rawSign);

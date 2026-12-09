@@ -68,50 +68,59 @@ mysql -u root -p manage < wallet-central/manage_init.sql
 
 ---
 
-## 4. 冷钱包内存主密钥解锁与地址池预生成
+## 4. 冷库 Keystore V3 初始化、口令解锁与 HD 地址派生
 
-1. **不在磁盘保存主密钥**：在生产 `wallet-cold` 配置中将 `cold.master-secret` 置空，启动进程后由运维管理员通过安全终端向内网接口注入内存主密钥：
+1. **生产环境默认 SEALED 密封启动（零明文主种子落盘）**：
+   - `wallet-cold` 启动时若未设置 `COLD_VAULT_PASSPHRASE`，默认处于 **`SEALED`（锁定态）**。
+   - 首次部署时，由管理员携带 `X-Cold-Admin-Token` 调用 `/cold/vault/init` 初始化 Keystore V3（支持传入离线备份的 BIP-39 助记词，或由冷库 CSPRNG 生成 512-bit 主种子）：
+   ```bash
+   curl -X POST http://127.0.0.1:8099/cold/vault/init \
+     -H "Content-Type: application/json" \
+     -H "X-Cold-Admin-Token: ${COLD_ADMIN_TOKEN}" \
+     -d '{"passphrase": "YOUR_HIGH_ENTROPY_PASSPHRASE_AT_LEAST_12_CHARS"}'
+   ```
+   - 冷库重启后调用 `/cold/vault/unlock` 解锁至易失内存，紧急风控时调用 `/cold/vault/lock` 立即擦除内存主种子：
    ```bash
    curl -X POST http://127.0.0.1:8099/cold/vault/unlock \
      -H "Content-Type: application/json" \
-     -d '{"masterSecret": "YOUR_HIGH_ENTROPY_PASSPHRASE"}'
+     -H "X-Cold-Admin-Token: ${COLD_ADMIN_TOKEN}" \
+     -d '{"passphrase": "YOUR_HIGH_ENTROPY_PASSPHRASE_AT_LEAST_12_CHARS"}'
    ```
-   > **注意**：`wallet-cold` 重启后需使用**同一主密钥**重新解锁，否则历史已生成的 `AES:...` 地址私钥将无法解密签名。
 
-2. **批量预生成或实时分配充值地址**：
+2. **获取各链热钱包公开地址与批量预派生用户充值地址**：
    ```bash
-   # 批量预生成 50 个 ETH 充值地址（私钥加密入库，接口仅返回公开地址）
+   # 查询冷库按 m/44'/{coinType}'/1'/... 派生出的 18 条链热钱包公开地址（配置到各热钱包环境变量）
+   curl -s http://127.0.0.1:8099/cold/address/hot-wallets | jq .
+
+   # 按 BIP-44 / SLIP-0010 批量预派生 50 个 ETH 充值地址（数据库仅保存公开地址、hd_path 与公钥指纹）
    curl -X POST http://127.0.0.1:8099/cold/address/generate \
      -H "Content-Type: application/json" \
      -d '{"chainType": "ETH", "count": 50}'
    ```
-   热钱包在每次扫块周期会自动增量同步新增地址至 Redis 缓存，无需重启热钱包进程。
 
 ---
 
-## 5. 各公链关键配置核对表
+## 5. 各公链关键配置核对表（热钱包节点 100% 零私钥）
 
-启动任意 `wallet-<chain>` 模块前，请核对以下参数已指向真实私有节点与正式地址：
+所有 `wallet-<chain>` 热钱包模块**仅需配置公开的热钱包出金地址（`*_HOT_WALLET_ADDRESS`）**，无需也严禁配置任何区块链私钥：
 
-| 公链模块 | 默认端口 | 关键 RPC 与链参数 | 建议确认块数 (`wallet.confirm-blocks`) |
+| 公链模块 | 默认端口 | 关键 RPC 与公开地址参数 | 建议确认块数 (`wallet.confirm-blocks`) |
 | --- | --- | --- | --- |
-| `wallet-eth` | `8091` | `eth.rpcAddress`、`cold.eth.chain-id=1`、`eth.walletAddress`、`wallet.collectAddress` | `12` ~ `32` |
-| `wallet-bsc` | `8092` | `eth.rpcAddress`、`cold.bsc.chain-id=56`、`eth.walletAddress`、`wallet.collectAddress` | `15` |
-| `wallet-polygon` | `8101` | `evm.wallet.rpc-address`、`evm.wallet.chain-id=137`、`evm.wallet.hot-wallet-address` | `64` ~ `128` |
-| `wallet-arb` | `8102` | `evm.wallet.rpc-address`、`evm.wallet.chain-id=42161`、`evm.wallet.hot-wallet-address` | `12` ~ `20` |
-| `wallet-op` | `8103` | `evm.wallet.rpc-address`、`evm.wallet.chain-id=10`、`evm.wallet.hot-wallet-address` | `12` ~ `20` |
-| `wallet-base` | `8104` | `evm.wallet.rpc-address`、`evm.wallet.chain-id=8453`、`evm.wallet.hot-wallet-address` | `12` ~ `20` |
-| `wallet-avax` | `8105` | `evm.wallet.rpc-address`、`evm.wallet.chain-id=43114`、`evm.wallet.hot-wallet-address` | `12` |
-| `wallet-sol` | `8106` | `sol.rpcAddress`、`sol.hotWalletAddress`、`sol.hotWalletPrivateKey`、`wallet.collectAddress` | `32` (`confirmed`) |
-| `wallet-sui` | `8107` | `sui.rpcAddress`、`sui.hotWalletAddress`、`sui.hotWalletPrivateKey`、`wallet.collectAddress` | `5` |
-| `wallet-apt` | `8108` | `apt.rpcAddress` (REST `/v1`)、`apt.hotWalletAddress`、`apt.hotWalletPrivateKey` | `2` ~ `5` |
-| `wallet-ton` | `8109` | `ton.rpcAddress`、`ton.apiKey`、`ton.hotWalletAddress`、`ton.hotWalletPrivateKey` | `3` |
-| `wallet-tron` | `8093` | `tronnode.grpc.endpoint`、`tron.trongrid.url`、`hot.wallet.address`、`wallet.collectAddress` | `19` |
-| `wallet-xrp` | `8110` | `xrp.rpcAddress`、`xrp.hotWalletAddress`、`xrp.hotWalletPrivateKey`、`wallet.collectAddress` | `1` ~ `2` (`validated`) |
-| `wallet-btc` | `8094` | `btc.rcp.address`、`btc.wallet.path`、`hot.wallet.address`、`wallet.collectAddress` | `3` ~ `6` |
-| `wallet-ltc` | `8111` | `ltc.rpcAddress`、`ltc.rpcUser`、`ltc.rpcPassword`、`ltc.hotWalletAddress` | `6` ~ `12` |
-| `wallet-doge` | `8112` | `doge.rpcAddress`、`doge.rpcUser`、`doge.rpcPassword`、`doge.hotWalletAddress` | `20` ~ `40` |
-| `wallet-fil` | `8095` | `fil.rpcAddress`、`hot.wallet.address`、`wallet.collectAddress` | `30` |
-| `wallet-aleo` | `8096` | `aleo.rpcHttpUrl`、`aleo.rpcHttpUrl.broadcast`、`hot.wallet.address`、`wallet.collectAddress` | `10` |
-
-> **热钱包出金私钥保护建议**：所有热钱包配置文件中的热钱包私钥字段（如 `evm.wallet.hot-wallet-private-key`、`sol.hotWalletPrivateKey`、`eth.walletPrivateKey`）均支持直接填写经 `ColdKeyVault` 加密后的 `AES:...` 密文字符串，从而实现热钱包宿主机磁盘**零明文私钥**部署。
+| `wallet-eth` | `8091` | `eth.rpcAddress`、`cold.eth.chain-id=1`、`ETH_HOT_WALLET_ADDRESS`、`wallet.collectAddress` | `12` ~ `32` |
+| `wallet-bsc` | `8092` | `eth.rpcAddress`、`cold.bsc.chain-id=56`、`BNB_HOT_WALLET_ADDRESS`、`wallet.collectAddress` | `15` |
+| `wallet-polygon` | `8101` | `evm.wallet.rpc-address`、`evm.wallet.chain-id=137`、`POLYGON_HOT_WALLET_ADDRESS` | `64` ~ `128` |
+| `wallet-arb` | `8102` | `evm.wallet.rpc-address`、`evm.wallet.chain-id=42161`、`ARB_HOT_WALLET_ADDRESS` | `12` ~ `20` |
+| `wallet-op` | `8103` | `evm.wallet.rpc-address`、`evm.wallet.chain-id=10`、`OP_HOT_WALLET_ADDRESS` | `12` ~ `20` |
+| `wallet-base` | `8104` | `evm.wallet.rpc-address`、`evm.wallet.chain-id=8453`、`BASE_HOT_WALLET_ADDRESS` | `12` ~ `20` |
+| `wallet-avax` | `8105` | `evm.wallet.rpc-address`、`evm.wallet.chain-id=43114`、`AVAX_HOT_WALLET_ADDRESS` | `12` |
+| `wallet-sol` | `8106` | `sol.rpcAddress`、`SOL_HOT_WALLET_ADDRESS`、`wallet.collectAddress` | `32` (`confirmed`) |
+| `wallet-sui` | `8107` | `sui.rpcAddress`、`SUI_HOT_WALLET_ADDRESS`、`wallet.collectAddress` | `5` |
+| `wallet-apt` | `8108` | `apt.rpcAddress` (REST `/v1`)、`APT_HOT_WALLET_ADDRESS` | `2` ~ `5` |
+| `wallet-ton` | `8109` | `ton.rpcAddress`、`ton.apiKey`、`TON_HOT_WALLET_ADDRESS` | `3` |
+| `wallet-tron` | `8093` | `tronnode.grpc.endpoint`、`tron.trongrid.url`、`TRX_HOT_WALLET_ADDRESS`、`wallet.collectAddress` | `19` |
+| `wallet-xrp` | `8110` | `xrp.rpcAddress`、`XRP_HOT_WALLET_ADDRESS`、`wallet.collectAddress` | `1` ~ `2` (`validated`) |
+| `wallet-btc` | `8094` | `btc.rcp.address`、`btc.wallet.path`、`BTC_HOT_WALLET_ADDRESS`、`wallet.collectAddress` | `3` ~ `6` |
+| `wallet-ltc` | `8111` | `ltc.rpcAddress`、`ltc.rpcUser`、`ltc.rpcPassword`、`LTC_HOT_WALLET_ADDRESS` | `6` ~ `12` |
+| `wallet-doge` | `8112` | `doge.rpcAddress`、`doge.rpcUser`、`doge.rpcPassword`、`DOGE_HOT_WALLET_ADDRESS` | `20` ~ `40` |
+| `wallet-fil` | `8095` | `fil.rpcAddress`、`FIL_HOT_WALLET_ADDRESS`、`wallet.collectAddress` | `30` |
+| `wallet-aleo` | `8096` | `aleo.rpcHttpUrl`、`aleo.rpcHttpUrl.broadcast`、`ALEO_HOT_WALLET_ADDRESS`、`wallet.collectAddress` | `10` |

@@ -12,8 +12,7 @@ public class TrxRaw {
     private String txID;
     private RawData raw_data;
     private String raw_data_hex;
-    @ToString.Exclude
-    private String privateKey;
+    private String fromAddress;
 
     // Getter和Setter
     // 省略了getter和setter方法以简化代码

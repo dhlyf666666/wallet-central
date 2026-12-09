@@ -41,13 +41,13 @@ public class TronChainServiceImpl implements ChainService {
     }
 
     @Override
-    public String transfer(String address, BigDecimal amount, String fromAddress, String fromPrivateKey){
-        return TronUtil.transferTrxRaw(address,amount,fromAddress,fromPrivateKey);
+    public String transfer(String address, BigDecimal amount, String fromAddress){
+        return TronUtil.transferTrxRaw(address, amount, fromAddress);
     };
 
     @Override
-    public String transferToken(String contract, Integer coinDecimals, String address, BigDecimal amount, String fromAddress, String fromPrivateKey){
-        return TronUtil.transferTrc20Raw(contract,address,amount,coinDecimals,fromAddress,fromPrivateKey);
+    public String transferToken(String contract, Integer coinDecimals, String address, BigDecimal amount, String fromAddress){
+        return TronUtil.transferTrc20Raw(contract, address, amount, coinDecimals, fromAddress);
     };
 
     @Override

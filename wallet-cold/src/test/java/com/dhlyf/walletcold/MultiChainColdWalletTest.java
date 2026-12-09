@@ -4,9 +4,9 @@ import cn.hutool.core.codec.Base58;
 import cn.hutool.core.codec.Base64;
 import cn.hutool.crypto.SecureUtil;
 import com.alibaba.fastjson2.JSONObject;
-import com.dhlyf.walletcold.controller.ColdAddressController;
 import com.dhlyf.walletcold.controller.ColdSignController;
 import com.dhlyf.walletcold.security.ColdKeyVault;
+import com.dhlyf.walletcold.security.HdWalletDeriver;
 import com.dhlyf.walletmodel.base.SpringContextUtil;
 import com.dhlyf.walletmodel.common.Chain;
 import com.dhlyf.walletmodel.common.CommonResult;
@@ -15,28 +15,41 @@ import com.dhlyf.walletmodel.web.req.cool.EvmRaw;
 import com.dhlyf.walletmodel.web.req.cool.MultiChainSignRaws;
 import com.dhlyf.walletmodel.web.req.cool.SolRaw;
 import org.bouncycastle.util.encoders.Hex;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.mock.env.MockEnvironment;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.web3j.crypto.SignedRawTransaction;
+import org.web3j.crypto.TransactionDecoder;
 
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.security.KeyPair;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * 18 条主流公链地址密码学派生、AES-256 内存密钥保险箱与离线交易签名全链路单元测试
+ * 18 链 BIP-32/BIP-44/SLIP-0010 HD 密钥派生、Encrypted Keystore V3 (PBKDF2-HMAC-SHA512 + AES-256-GCM) 与零私钥跨网离线签名全链路单元测试
  */
 class MultiChainColdWalletTest {
 
+    private static final String TEST_PASSPHRASE = "UnitTest-Strong-Passphrase-2026!#";
+    private static final String TEST_MNEMONIC = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
+    private static Path tempDir;
+    private static Path keystoreFile;
     private static ColdKeyVault vault;
     private static ColdSignController signController;
 
     @BeforeAll
-    static void setUp() {
+    static void setUp() throws Exception {
+        tempDir = Files.createTempDirectory("wallet-cold-keystore-v3-test");
+        keystoreFile = tempDir.resolve("keystore.v3.json");
+
         KeyPair reqRsa = SecureUtil.generateKeyPair("RSA", 2048);
         KeyPair coolRsa = SecureUtil.generateKeyPair("RSA", 2048);
         String reqPriv = Base64.encode(reqRsa.getPrivate().getEncoded());
@@ -56,7 +69,8 @@ class MultiChainColdWalletTest {
         new SpringContextUtil().setApplicationContext(ctx);
 
         vault = new ColdKeyVault();
-        vault.unlock("unit-test-master-secret");
+        ReflectionTestUtils.setField(vault, "keystorePathConfig", keystoreFile.toString());
+        vault.initializeNewVault(TEST_PASSPHRASE.toCharArray(), TEST_MNEMONIC);
 
         signController = new ColdSignController(vault);
         ReflectionTestUtils.setField(signController, "coolPrivateKey", coolPriv);
@@ -72,94 +86,138 @@ class MultiChainColdWalletTest {
         ReflectionTestUtils.setField(signController, "coldAdminToken", "unit-test-admin-token");
     }
 
-    @Test
-    void testSecurityDefensesVaultGcmAntiReplayAndUnlockAuth() throws Exception {
-        // 1. /cold/vault/unlock 未授权拦截与合法令牌放行
-        CommonResult<Boolean> denied = signController.unlockVault(null, java.util.Map.of("masterSecret", "hacked"));
-        assertEquals(403, denied.getCode());
-        CommonResult<Boolean> wrongToken = signController.unlockVault("bad-token", java.util.Map.of("masterSecret", "hacked"));
-        assertEquals(403, wrongToken.getCode());
-        CommonResult<Boolean> allowed = signController.unlockVault("unit-test-admin-token", java.util.Map.of("masterSecret", "unit-test-master-secret"));
-        assertEquals(0, allowed.getCode());
-
-        // 2. AES-256-GCM 随机 IV 语义安全与密文篡改完整性校验
-        var ethPair = ColdAddressController.generateKeyPair(Chain.ETH);
-        String c1 = vault.encryptPrivateKey(ethPair.privateKeyHex());
-        String c2 = vault.encryptPrivateKey(ethPair.privateKeyHex());
-        assertTrue(c1.startsWith("AESGCM:"));
-        assertNotEquals(c1, c2, "AES-256-GCM must use unique random IV per encryption");
-        assertEquals(ethPair.privateKeyHex(), vault.decryptPrivateKey(c1));
-        String tampered = c1.substring(0, c1.length() - 4) + (c1.endsWith("AAAA") ? "BBBB" : "AAAA");
-        assertThrows(SecurityException.class, () -> vault.decryptPrivateKey(tampered));
-
-        // 3. 双层 RSA 冷签请求防重放拦截 (Nonce Anti-Replay)
-        EvmRaw raw = EvmRaw.builder()
-                .type(0)
-                .chainId(1L)
-                .nonce(BigInteger.ZERO)
-                .gasPrice(BigInteger.valueOf(1_000_000_000L))
-                .gasLimit(BigInteger.valueOf(21_000L))
-                .toAddress(ethPair.address())
-                .value(BigInteger.valueOf(1000L))
-                .privateKey(c1)
-                .build();
-        var signedReq = CoolWalletFormatParam.formatParma(raw, Chain.ETH);
-        assertEquals(0, signController.signEth(signedReq).getCode());
-        assertThrows(SecurityException.class, () -> signController.signEth(signedReq));
-    }
-
-    @Test
-    void testAll18ChainsAddressDerivationAndVaultEncryption() throws Exception {
-        assertEquals(18, Chain.values().length);
-        for (Chain chain : Chain.values()) {
-            ColdAddressController.GeneratedPair pair = ColdAddressController.generateKeyPair(chain);
-            assertNotNull(pair.address(), "Address null for " + chain);
-            assertNotNull(pair.privateKeyHex(), "PrivateKey null for " + chain);
-
-            String encrypted = vault.encryptPrivateKey(pair.privateKeyHex());
-            assertTrue(encrypted.startsWith("AESGCM:"));
-            assertEquals(pair.privateKeyHex(), vault.decryptPrivateKey(encrypted));
-
-            switch (chain) {
-                case ETH, BNB, POLYGON, ARB, OP, BASE, AVAX -> {
-                    assertTrue(pair.address().startsWith("0x"));
-                    assertEquals(42, pair.address().length());
-                }
-                case TRX -> assertTrue(pair.address().startsWith("T"));
-                case BTC -> assertTrue(pair.address().startsWith("1"));
-                case LTC -> assertTrue(pair.address().startsWith("L"));
-                case DOGE -> assertTrue(pair.address().startsWith("D"));
-                case XRP -> assertTrue(pair.address().startsWith("r"));
-                case SOL -> assertEquals(32, Base58.decode(pair.address()).length);
-                case SUI, APT -> {
-                    assertTrue(pair.address().startsWith("0x"));
-                    assertEquals(66, pair.address().length());
-                }
-                case TON -> {
-                    assertTrue(pair.address().startsWith("UQ"));
-                    assertEquals(48, pair.address().length());
-                }
-                case FIL -> assertTrue(pair.address().startsWith("f1"));
-                case ALEO -> assertTrue(pair.address().startsWith("aleo1"));
-            }
+    @AfterAll
+    static void tearDown() throws Exception {
+        if (vault != null) {
+            vault.lock();
+        }
+        if (keystoreFile != null) {
+            Files.deleteIfExists(keystoreFile);
+        }
+        if (tempDir != null) {
+            Files.deleteIfExists(tempDir);
         }
     }
 
     @Test
-    void testAllEvmChainsOfflineSigning() throws Exception {
+    void testKeystoreV3ZeroPlaintextDiskLockingAndAntiReplay() throws Exception {
+        // 1. 验证落盘的 Keystore V3 文件不包含助记词、口令或任何明文主种子，且具备 PBKDF2 + AES-256-GCM 标准结构
+        assertTrue(Files.exists(keystoreFile));
+        String onDiskJson = Files.readString(keystoreFile, StandardCharsets.UTF_8);
+        assertFalse(onDiskJson.contains("abandon"));
+        assertFalse(onDiskJson.contains(TEST_PASSPHRASE));
+        assertFalse(onDiskJson.contains("masterSeed"));
+        JSONObject ksObj = JSONObject.parseObject(onDiskJson);
+        assertEquals(3, ksObj.getIntValue("version"));
+        assertEquals("aes-256-gcm", ksObj.getJSONObject("crypto").getString("cipher"));
+        assertEquals("pbkdf2-hmac-sha512", ksObj.getJSONObject("crypto").getString("kdf"));
+        assertEquals(210_000, ksObj.getJSONObject("crypto").getJSONObject("kdfparams").getIntValue("iterations"));
+
+        // 2. 验证未授权管理员令牌拦截
+        assertEquals(403, signController.unlockVault(null, Map.of("passphrase", "hacked-passphrase")).getCode());
+        assertEquals(403, signController.unlockVault("bad-token", Map.of("passphrase", "hacked-passphrase")).getCode());
+
+        // 3. 验证 lock() 内存擦除后拒绝任何派生与签名，错误口令解锁抛 SecurityException，正确口令恢复完全一致的 HD 地址
+        String ethHotBefore = vault.getHotWalletAddress(Chain.ETH);
+        assertNotNull(ethHotBefore);
+        assertEquals(0, signController.lockVault("unit-test-admin-token").getCode());
+        assertFalse(vault.isUnlocked());
+        assertThrows(IllegalStateException.class, () -> vault.deriveNextDepositAddress(Chain.ETH));
+        assertThrows(SecurityException.class, () -> vault.unlock("Wrong-Passphrase-123456!".toCharArray()));
+
+        CommonResult<Map<String, String>> unlocked =
+                signController.unlockVault("unit-test-admin-token", Map.of("passphrase", TEST_PASSPHRASE));
+        assertEquals(0, unlocked.getCode());
+        assertTrue(vault.isUnlocked());
+        assertEquals(ethHotBefore, vault.getHotWalletAddress(Chain.ETH));
+
+        // 4. 验证双层 RSA 冷签零私钥传输与一次性 Nonce 防重放拦截
+        HdWalletDeriver.DerivedAddressMeta ethDeposit = vault.deriveNextDepositAddress(Chain.ETH);
+        EvmRaw raw = EvmRaw.builder()
+                .type(0)
+                .chainId(1L)
+                .nonce(BigInteger.ZERO)
+                .fromAddress(ethDeposit.address())
+                .toAddress(ethHotBefore)
+                .gasPrice(BigInteger.valueOf(1_000_000_000L))
+                .gasLimit(BigInteger.valueOf(21_000L))
+                .value(BigInteger.valueOf(1000L))
+                .build();
+        var signedReq = CoolWalletFormatParam.formatParma(raw, Chain.ETH);
+        CommonResult<String> signedTx = signController.signEth(signedReq);
+        assertEquals(0, signedTx.getCode());
+        SignedRawTransaction decoded = (SignedRawTransaction) TransactionDecoder.decode(signedTx.getData());
+        assertTrue(ethDeposit.address().equalsIgnoreCase(decoded.getFrom()),
+                "ECDSA ecrecover sender must match derived HD deposit address");
+        assertThrows(SecurityException.class, () -> signController.signEth(signedReq));
+    }
+
+    @Test
+    void testDeterministicBip44AndSlip10DerivationAcrossAll18Chains() throws Exception {
+        assertEquals(18, Chain.values().length);
+
+        // 使用独立第二个 Keystore 验证相同 BIP-39 助记词 + 口令在全部 18 条链上 100% 确定性重现同一地址
+        Path secondDir = Files.createTempDirectory("wallet-cold-hd-repro");
+        Path secondKs = secondDir.resolve("keystore.v3.json");
+        ColdKeyVault secondVault = new ColdKeyVault();
+        ReflectionTestUtils.setField(secondVault, "keystorePathConfig", secondKs.toString());
+        secondVault.initializeNewVault(TEST_PASSPHRASE.toCharArray(), TEST_MNEMONIC);
+
+        try {
+            for (Chain chain : Chain.values()) {
+                assertEquals(vault.getHotWalletAddress(chain), secondVault.getHotWalletAddress(chain),
+                        "Deterministic HD hot wallet mismatch on " + chain);
+
+                HdWalletDeriver.DerivedAddressMeta meta = secondVault.deriveNextDepositAddress(chain);
+                assertNotNull(meta.address());
+                assertTrue(meta.hdPath().startsWith("m/44'/"));
+                assertEquals(16, meta.keyFingerprint().length());
+
+                switch (chain) {
+                    case ETH, BNB, POLYGON, ARB, OP, BASE, AVAX -> {
+                        assertTrue(meta.address().startsWith("0x"));
+                        assertEquals(42, meta.address().length());
+                    }
+                    case TRX -> assertTrue(meta.address().startsWith("T"));
+                    case BTC -> assertTrue(meta.address().startsWith("1"));
+                    case LTC -> assertTrue(meta.address().startsWith("L"));
+                    case DOGE -> assertTrue(meta.address().startsWith("D"));
+                    case XRP -> assertTrue(meta.address().startsWith("r"));
+                    case SOL -> assertEquals(32, Base58.decode(meta.address()).length);
+                    case SUI, APT -> {
+                        assertTrue(meta.address().startsWith("0x"));
+                        assertEquals(66, meta.address().length());
+                    }
+                    case TON -> {
+                        assertTrue(meta.address().startsWith("UQ"));
+                        assertEquals(48, meta.address().length());
+                    }
+                    case FIL -> assertTrue(meta.address().startsWith("f1"));
+                    case ALEO -> assertTrue(meta.address().startsWith("aleo1"));
+                }
+            }
+        } finally {
+            secondVault.lock();
+            Files.deleteIfExists(secondKs);
+            Files.deleteIfExists(secondDir);
+        }
+    }
+
+    @Test
+    void testAllEvmChainsZeroPrivateKeyOfflineSigning() throws Exception {
         Chain[] evmChains = {Chain.ETH, Chain.BNB, Chain.POLYGON, Chain.ARB, Chain.OP, Chain.BASE, Chain.AVAX};
         for (Chain chain : evmChains) {
-            ColdAddressController.GeneratedPair sender = ColdAddressController.generateKeyPair(chain);
-            ColdAddressController.GeneratedPair receiver = ColdAddressController.generateKeyPair(chain);
+            HdWalletDeriver.DerivedAddressMeta sender = vault.deriveNextDepositAddress(chain);
+            String hotReceiver = vault.getHotWalletAddress(chain);
             EvmRaw raw = EvmRaw.builder()
                     .type(0)
                     .chainId(chain.getDefaultEvmChainId())
                     .nonce(BigInteger.ONE)
+                    .fromAddress(sender.address())
+                    .toAddress(hotReceiver)
                     .gasPrice(BigInteger.valueOf(20_000_000_000L))
                     .gasLimit(BigInteger.valueOf(21_000L))
-                    .toAddress(receiver.address())
                     .value(BigInteger.valueOf(100_000_000_000_000_000L))
-                    .privateKey(vault.encryptPrivateKey(sender.privateKeyHex()))
                     .build();
 
             var req = CoolWalletFormatParam.formatParma(raw, chain);
@@ -175,15 +233,16 @@ class MultiChainColdWalletTest {
             };
             assertEquals(0, res.getCode());
             assertTrue(res.getData().startsWith("0x"));
-            assertTrue(res.getData().length() > 100);
+            SignedRawTransaction decoded = (SignedRawTransaction) TransactionDecoder.decode(res.getData());
+            assertTrue(sender.address().equalsIgnoreCase(decoded.getFrom()));
         }
     }
 
     @Test
-    void testNonEvmChainsOfflineSigning() throws Exception {
+    void testNonEvmChainsZeroPrivateKeyOfflineSigning() {
         // 1. Solana Native SOL & SPL Token
-        var solSender = ColdAddressController.generateKeyPair(Chain.SOL);
-        var solReceiver = ColdAddressController.generateKeyPair(Chain.SOL);
+        var solSender = vault.deriveNextDepositAddress(Chain.SOL);
+        var solReceiver = vault.deriveNextDepositAddress(Chain.SOL);
         String blockhash = Base58.encode(new byte[32]);
 
         SolRaw solNative = SolRaw.builder()
@@ -192,7 +251,6 @@ class MultiChainColdWalletTest {
                 .toAddress(solReceiver.address())
                 .amount(50_000_000L)
                 .recentBlockhash(blockhash)
-                .privateKey(vault.encryptPrivateKey(solSender.privateKeyHex()))
                 .build();
         CommonResult<String> solRes = signController.signSol(CoolWalletFormatParam.formatParma(solNative, Chain.SOL));
         assertEquals(0, solRes.getCode());
@@ -208,27 +266,26 @@ class MultiChainColdWalletTest {
                 .decimals(6)
                 .amount(1_000_000L)
                 .recentBlockhash(blockhash)
-                .privateKey(vault.encryptPrivateKey(solSender.privateKeyHex()))
                 .build();
         CommonResult<String> splRes = signController.signSol(CoolWalletFormatParam.formatParma(splTx, Chain.SOL));
         assertEquals(0, splRes.getCode());
         assertTrue(Base64.decode(splRes.getData()).length > 120);
 
         // 2. Sui Network (97-byte Ed25519 SerializedSignature)
-        var suiPair = ColdAddressController.generateKeyPair(Chain.SUI);
+        var suiSender = vault.deriveNextDepositAddress(Chain.SUI);
         MultiChainSignRaws.SuiRaw suiRaw = MultiChainSignRaws.SuiRaw.builder()
+                .fromAddress(suiSender.address())
                 .txBytesBase64(Base64.encode("sui-bcs-tx-data".getBytes(StandardCharsets.UTF_8)))
-                .privateKey(vault.encryptPrivateKey(suiPair.privateKeyHex()))
                 .build();
         CommonResult<String> suiRes = signController.signSui(CoolWalletFormatParam.formatParma(suiRaw, Chain.SUI));
         assertEquals(0, suiRes.getCode());
         assertEquals(97, Base64.decode(suiRes.getData()).length);
 
         // 3. Aptos Move Ed25519
-        var aptPair = ColdAddressController.generateKeyPair(Chain.APT);
+        var aptSender = vault.deriveNextDepositAddress(Chain.APT);
         MultiChainSignRaws.AptRaw aptRaw = MultiChainSignRaws.AptRaw.builder()
+                .fromAddress(aptSender.address())
                 .signingMessageHex("0x" + Hex.toHexString("aptos-raw-tx".getBytes(StandardCharsets.UTF_8)))
-                .privateKey(vault.encryptPrivateKey(aptPair.privateKeyHex()))
                 .build();
         CommonResult<String> aptRes = signController.signApt(CoolWalletFormatParam.formatParma(aptRaw, Chain.APT));
         assertEquals(0, aptRes.getCode());
@@ -237,29 +294,27 @@ class MultiChainColdWalletTest {
         assertEquals(130, aptJson.getString("signature").length());
 
         // 4. TON Wallet V4R2 Ed25519
-        var tonPair = ColdAddressController.generateKeyPair(Chain.TON);
+        var tonSender = vault.deriveNextDepositAddress(Chain.TON);
         MultiChainSignRaws.TonRaw tonRaw = MultiChainSignRaws.TonRaw.builder()
-                .fromAddress(tonPair.address())
-                .toAddress(tonPair.address())
+                .fromAddress(tonSender.address())
+                .toAddress(tonSender.address())
                 .nanoAmount(1_000_000_000L)
                 .seqno(1L)
                 .validUntil(1900000000L)
-                .privateKey(vault.encryptPrivateKey(tonPair.privateKeyHex()))
                 .build();
         CommonResult<String> tonRes = signController.signTon(CoolWalletFormatParam.formatParma(tonRaw, Chain.TON));
         assertEquals(0, tonRes.getCode());
         assertNotNull(JSONObject.parseObject(tonRes.getData()).getString("boc"));
 
         // 5. XRP Ledger
-        var xrpPair = ColdAddressController.generateKeyPair(Chain.XRP);
+        var xrpSender = vault.deriveNextDepositAddress(Chain.XRP);
         MultiChainSignRaws.XrpRaw xrpRaw = MultiChainSignRaws.XrpRaw.builder()
-                .fromAddress(xrpPair.address())
-                .toAddress(xrpPair.address())
+                .fromAddress(xrpSender.address())
+                .toAddress(xrpSender.address())
                 .amountDrops(25_000_000L)
                 .feeDrops(12L)
                 .sequence(1L)
                 .lastLedgerSequence(90000000L)
-                .privateKey(vault.encryptPrivateKey(xrpPair.privateKeyHex()))
                 .build();
         CommonResult<String> xrpRes = signController.signXrp(CoolWalletFormatParam.formatParma(xrpRaw, Chain.XRP));
         assertEquals(0, xrpRes.getCode());
@@ -267,15 +322,14 @@ class MultiChainColdWalletTest {
 
         // 6. Litecoin & Dogecoin UTXO
         for (Chain utxoChain : new Chain[]{Chain.LTC, Chain.DOGE}) {
-            var utxoPair = ColdAddressController.generateKeyPair(utxoChain);
+            var utxoSender = vault.deriveNextDepositAddress(utxoChain);
             MultiChainSignRaws.UtxoRaw utxoRaw = MultiChainSignRaws.UtxoRaw.builder()
                     .chain(utxoChain.name())
-                    .fromAddress(utxoPair.address())
-                    .toAddress(utxoPair.address())
+                    .fromAddress(utxoSender.address())
+                    .toAddress(utxoSender.address())
                     .amountSat(100_000_000L)
                     .feeSat(10_000L)
                     .unsignedRawHex("01000000000000000000")
-                    .privateKey(vault.encryptPrivateKey(utxoPair.privateKeyHex()))
                     .build();
             CommonResult<String> utxoRes = signController.signUtxo(CoolWalletFormatParam.formatParma(utxoRaw, utxoChain));
             assertEquals(0, utxoRes.getCode());

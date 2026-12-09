@@ -19,8 +19,7 @@ public class Trc20Raw {
     private RawData raw_data;
     private String raw_data_hex;
     private String address;
-    @ToString.Exclude
-    private String privateKey;
+    private String fromAddress;
 
     @Data
     @Builder

@@ -24,7 +24,8 @@ public class AddressServiceImpl extends ServiceImpl<AddressMapper, Address> impl
     @Override
     public List<Address> queryByIdGreaterThanOrEqual(long lastetId) {
         LambdaQueryWrapper<Address> queryWrapper = Wrappers.lambdaQuery();
-        queryWrapper.select(Address::getId, Address::getAddress, Address::getChainType, Address::getCtime, Address::getMtime)
+        queryWrapper.select(Address::getId, Address::getAddress, Address::getHdPath,
+                        Address::getKeyFingerprint, Address::getChainType, Address::getCtime, Address::getMtime)
                 .ge(Address::getId, lastetId)
                 .eq(Address::getChainType, chainService.getChain());
         return baseMapper.selectList(queryWrapper);

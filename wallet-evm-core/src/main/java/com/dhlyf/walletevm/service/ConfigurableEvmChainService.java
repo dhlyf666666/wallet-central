@@ -104,11 +104,11 @@ public class ConfigurableEvmChainService implements ChainService {
 
     @Override
     public String transfer(String address, BigDecimal amount) {
-        return transfer(address, amount, properties.getHotWalletAddress(), properties.getHotWalletPrivateKey());
+        return transfer(address, amount, properties.getHotWalletAddress());
     }
 
     @Override
-    public String transfer(String address, BigDecimal amount, String fromAddress, String fromPrivateKey) {
+    public String transfer(String address, BigDecimal amount, String fromAddress) {
         try {
             BigInteger nonce = web3j.ethGetTransactionCount(fromAddress, DefaultBlockParameterName.LATEST)
                     .send().getTransactionCount();
@@ -118,8 +118,8 @@ public class ConfigurableEvmChainService implements ChainService {
                     .type(0)
                     .chainId(properties.resolvedChainId())
                     .nonce(nonce)
+                    .fromAddress(fromAddress)
                     .toAddress(address)
-                    .privateKey(fromPrivateKey)
                     .gasPrice(gasPrice)
                     .gasLimit(NATIVE_GAS_LIMIT)
                     .value(amount.multiply(WEI_IN_ETHER).toBigInteger())
@@ -138,13 +138,12 @@ public class ConfigurableEvmChainService implements ChainService {
 
     @Override
     public String transferToken(String contract, Integer coinDecimals, String address, BigDecimal amount) {
-        return transferToken(contract, coinDecimals, address, amount,
-                properties.getHotWalletAddress(), properties.getHotWalletPrivateKey());
+        return transferToken(contract, coinDecimals, address, amount, properties.getHotWalletAddress());
     }
 
     @Override
     public String transferToken(String contract, Integer coinDecimals, String address, BigDecimal amount,
-                                String fromAddress, String fromPrivateKey) {
+                                String fromAddress) {
         try {
             BigInteger nonce = web3j.ethGetTransactionCount(fromAddress, DefaultBlockParameterName.LATEST)
                     .send().getTransactionCount();
@@ -159,8 +158,8 @@ public class ConfigurableEvmChainService implements ChainService {
                     .type(1)
                     .chainId(properties.resolvedChainId())
                     .nonce(nonce)
+                    .fromAddress(fromAddress)
                     .contractAddress(contract)
-                    .privateKey(fromPrivateKey)
                     .gasPrice(gasPrice)
                     .gasLimit(TOKEN_GAS_LIMIT)
                     .data(FunctionEncoder.encode(fn))

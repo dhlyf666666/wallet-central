@@ -45,9 +45,6 @@ public class LtcChainServiceImpl implements ChainService {
     @Value("${ltc.hotWalletAddress}")
     private String hotWalletAddress;
 
-    @Value("${ltc.hotWalletPrivateKey}")
-    private String hotWalletPrivateKey;
-
     @Value("${coolwallet.url}")
     private String coolWalletUrl;
 
@@ -76,11 +73,11 @@ public class LtcChainServiceImpl implements ChainService {
 
     @Override
     public String transfer(String address, BigDecimal amount) {
-        return transfer(address, amount, hotWalletAddress, hotWalletPrivateKey);
+        return transfer(address, amount, hotWalletAddress);
     }
 
     @Override
-    public String transfer(String address, BigDecimal amount, String fromAddress, String fromPrivateKey) {
+    public String transfer(String address, BigDecimal amount, String fromAddress) {
         try {
             BigDecimal fee = getGas();
             JSONArray utxos = listUnspent(fromAddress);
@@ -121,7 +118,6 @@ public class LtcChainServiceImpl implements ChainService {
                     .feeSat(fee.multiply(LITOSHI_PER_LTC).longValue())
                     .utxosJson(utxos.toJSONString())
                     .unsignedRawHex(unsignedHex)
-                    .privateKey(fromPrivateKey)
                     .build();
 
             String signedHex = coolSign(signReq);

@@ -45,9 +45,6 @@ public class DogeChainServiceImpl implements ChainService {
     @Value("${doge.hotWalletAddress}")
     private String hotWalletAddress;
 
-    @Value("${doge.hotWalletPrivateKey}")
-    private String hotWalletPrivateKey;
-
     @Value("${coolwallet.url}")
     private String coolWalletUrl;
 
@@ -76,11 +73,11 @@ public class DogeChainServiceImpl implements ChainService {
 
     @Override
     public String transfer(String address, BigDecimal amount) {
-        return transfer(address, amount, hotWalletAddress, hotWalletPrivateKey);
+        return transfer(address, amount, hotWalletAddress);
     }
 
     @Override
-    public String transfer(String address, BigDecimal amount, String fromAddress, String fromPrivateKey) {
+    public String transfer(String address, BigDecimal amount, String fromAddress) {
         try {
             BigDecimal fee = getGas();
             JSONArray utxos = listUnspent(fromAddress);
@@ -121,7 +118,6 @@ public class DogeChainServiceImpl implements ChainService {
                     .feeSat(fee.multiply(KOINU_PER_DOGE).longValue())
                     .utxosJson(utxos.toJSONString())
                     .unsignedRawHex(unsignedHex)
-                    .privateKey(fromPrivateKey)
                     .build();
 
             String signedHex = coolSign(signReq);

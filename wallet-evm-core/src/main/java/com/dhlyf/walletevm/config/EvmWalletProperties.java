@@ -20,11 +20,8 @@ public class EvmWalletProperties {
     /** 节点 JSON-RPC 地址 */
     private String rpcAddress;
 
-    /** 热钱包出金地址 */
+    /** 热钱包出金公开地址（私钥仅驻留于 wallet-cold Keystore V3） */
     private String hotWalletAddress;
-
-    /** 热钱包出金私钥（支持 AES:... 密文或 Hex） */
-    private String hotWalletPrivateKey;
 
     /** 冷钱包签名路径，例如 /sign/polygon */
     private String signPath;

@@ -6,9 +6,13 @@ Wallet Central manages cryptographic keys, offline transaction signing, and depo
 
 ## Built-In Cryptographic & Clearing Defenses
 
-- **Authenticated Key Encryption (`AES-256-GCM`) & Zero-Leakage Redaction:** Private keys generated in `wallet-cold` are encrypted using `AES/GCM/NoPadding` with a fresh 96-bit `SecureRandom` IV and 128-bit authentication tag (`AESGCM:...`) derived from an in-memory master secret. Admin endpoints, Excel exports, Redis address caches, and signing payload `toString()` logs completely exclude and redact `private_key` material.
-- **Dual-RSA Envelope + Nonce Anti-Replay:** Hot-to-cold signing requests are authenticated with the hot worker's RSA-2048 private key, encrypted with the cold enclave's RSA-2048 public key, sealed with a BCrypt parameter digest, and guarded by a **5-minute timestamp window + one-time nonce replay cache**.
-- **Authenticated Vault Unlock & Production Sandbox Kill-Switch:** `POST /cold/vault/unlock` requires constant-time verified `X-Cold-Admin-Token` (`cold.admin-token`), and all local test endpoints (`/mock-evm-rpc`, `/mock-finance`) can be completely disabled in production via `cold.sandbox.enabled=false`.
+- **Zero-Private-Key Database & Hot-Wallet Architecture:** Neither the shared MySQL `manage` database (`address` table stores only public `address`, `hd_path`, and `key_fingerprint`), nor Redis, nor any of the 18 hot-wallet workers, nor any `application.properties` file, nor any network request ever stores or transmits private keys (not plaintext, and not ciphertext).
+- **Encrypted Keystore V3 (`PBKDF2-HMAC-SHA512` + `AES-256-GCM`) & HD Enclave (`BIP-32` / `BIP-44` / `SLIP-0010`):**
+  - Inside `wallet-cold`, a single 512-bit Master HD Seed deterministically derives all 18 chains' user deposit addresses (`m/44'/{coinType}'/0'/...`) and hot payout wallets (`m/44'/{coinType}'/1'/...`).
+  - On disk, the vault is sealed inside a POSIX `0600` Keystore V3 file (`keystore.v3.json`) encrypted with `AES/GCM/NoPadding` (96-bit random IV, 128-bit auth tag, AAD-bound) under a 256-bit KEK derived from the operator's passphrase via **`PBKDF2WithHmacSHA512` (210,000 iterations + 256-bit random salt)**.
+  - Child private keys are derived transiently in volatile RAM strictly during transaction signing and immediately wiped via `Arrays.fill(keyBytes, (byte) 0)` in `finally` blocks; calling `POST /cold/vault/lock` zeroes the in-memory Master Seed.
+- **Dual-RSA Envelope + Nonce Anti-Replay:** Hot-to-cold signing requests carry **only** the unsigned transaction and public `fromAddress`, authenticated with the hot worker's RSA-2048 private key, encrypted with the cold enclave's RSA-2048 public key, sealed with a BCrypt digest, and guarded by a **5-minute timestamp window + one-time nonce replay cache**.
+- **Authenticated Vault Lifecycle & Production Sandbox Kill-Switch:** `/cold/vault/init`, `/cold/vault/unlock`, `/cold/vault/lock`, and `/cold/vault/import-key` require constant-time verified `X-Cold-Admin-Token` (`COLD_ADMIN_TOKEN`), and all local test endpoints (`/mock-evm-rpc`, `/mock-finance`) are disabled in production via `COLD_SANDBOX_ENABLED=false`.
 - **Fake-Deposit Prevention:**
   - **EVM Chains:** ERC-20 / BEP-20 deposits are credited strictly from verified `receipt.getLogs()` `Transfer(address,address,uint256)` events — immune to non-reverting tokens that return `false` on `0` balance.
   - **XRP Ledger:** Credits strictly from `meta.delivered_amount` to defeat `tfPartialPayment` exploits.
@@ -19,13 +23,12 @@ Wallet Central manages cryptographic keys, offline transaction signing, and depo
 
 Before deploying Wallet Central with real assets, operators **must** adhere to the following controls:
 
-1. **Rotate All Default Credentials & Keys**
-   - Generate fresh RSA-2048 keypairs (`REQUEST_PRIVATE_KEY` / `REQUEST_PUBLIC_KEY` and `COOL_PRIVATE_KEY` / `COOL_PUBLIC_KEY`), a unique `REQUEST_MD5_SIGN_KEY`, `cold.admin-token`, `WALLET_ADMIN_JWT_SECRET`, and `wallet.hook.secret`.
-   - Never use built-in development secrets or Anvil/Hardhat test keys in staging or production environments.
+1. **Externalized Secrets & Transport Keys Only**
+   - Inject fresh RSA-2048 transport keypairs (`WALLET_HOT_RSA_*`, `WALLET_COOL_RSA_*`), `WALLET_TRANSPORT_SIGN_KEY`, `COLD_ADMIN_TOKEN`, `WALLET_ADMIN_JWT_SECRET`, and `WALLET_HOOK_SECRET` via KMS / Vault / Secret Manager environment variables. Never commit secrets or `.env` files to source control.
 
-2. **Isolate the Cold Wallet Enclave (`wallet-cold`)**
+2. **Isolate & Seal the Cold Signing Enclave (`wallet-cold`)**
    - Deploy `wallet-cold` inside an air-gapped or allowlisted internal subnet reachable **only** by authorized hot-wallet worker IPs.
-   - Set `cold.sandbox.enabled=false` and leave `cold.master-secret` blank on disk; unlock memory at boot via `POST /cold/vault/unlock` with `X-Cold-Admin-Token`.
+   - Set `COLD_SANDBOX_ENABLED=false` and leave `COLD_VAULT_PASSPHRASE` unset on disk so `wallet-cold` boots in **`SEALED`** mode; initialize/unlock in RAM via `POST /cold/vault/init` or `POST /cold/vault/unlock` with `X-Cold-Admin-Token` and back up your BIP-39 mnemonic offline on metal/paper.
 
 3. **Blockchain Confirmation Finality**
    - Configure `wallet.confirm-blocks` per chain according to reorganization risk (`12`–`32` for Ethereum, `64`+ for Polygon, `32` `confirmed` for Solana, `19`+ for TRON, `3`–`6` for Bitcoin).

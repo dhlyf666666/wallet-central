@@ -38,7 +38,6 @@ public class EthUtil {
 
     private static final String rpcAddress = SpringContextUtil.getProperty("eth.rpcAddress");
     private static final String walletAddress = SpringContextUtil.getProperty("eth.walletAddress");
-    private static final String walletPrivateKey = SpringContextUtil.getProperty("eth.walletPrivateKey");
     private static final String coolWalletUrl = SpringContextUtil.getProperty("coolwallet.url");
     private static final String etherscanUrl = SpringContextUtil.getProperty("etherscan.url");
 
@@ -140,11 +139,11 @@ public class EthUtil {
     }
 
     public static String transferErc20Raw(String contract, Integer coinDecimals, String address, BigDecimal amount) {
-        return transferErc20Raw(contract,coinDecimals,address,amount,walletAddress,walletPrivateKey);
+        return transferErc20Raw(contract, coinDecimals, address, amount, walletAddress);
     }
 
     public static String transferErc20Raw(String contract, Integer coinDecimals,
-                                          String address, BigDecimal amount, String fromAddress, String privateKey) {
+                                          String address, BigDecimal amount, String fromAddress) {
 
        try{
            EthGetTransactionCount ethGetTransactionCount = web3j.ethGetTransactionCount(fromAddress, DefaultBlockParameterName.LATEST)
@@ -157,8 +156,8 @@ public class EthUtil {
            EthRaw ethRaw = new EthRaw();
            ethRaw.setType(1);
            ethRaw.setNonce(nonce);
+           ethRaw.setFromAddress(fromAddress);
            ethRaw.setContractAddress(contract);
-           ethRaw.setPrivateKey(privateKey);
            ethRaw.setGasPrice(gasPrice);
            ethRaw.setGasLimit(BigInteger.valueOf(60000));
 
@@ -193,11 +192,11 @@ public class EthUtil {
     }
 
     public static String transferEthRaw(String address, BigDecimal amount) {
-        return transferEthRaw(address,amount,walletAddress,walletPrivateKey);
+        return transferEthRaw(address, amount, walletAddress);
     }
 
 
-    public static String transferEthRaw(String address, BigDecimal amount, String fromAddress, String privateKey) {
+    public static String transferEthRaw(String address, BigDecimal amount, String fromAddress) {
         try{
             EthGetTransactionCount ethGetTransactionCount = web3j.ethGetTransactionCount(fromAddress, DefaultBlockParameterName.LATEST)
                     .sendAsync()
@@ -209,8 +208,8 @@ public class EthUtil {
             EthRaw ethRaw = new EthRaw();
             ethRaw.setType(0);
             ethRaw.setNonce(nonce);
+            ethRaw.setFromAddress(fromAddress);
             ethRaw.setToAddress(address);
-            ethRaw.setPrivateKey(privateKey);
             ethRaw.setGasPrice(gasPrice);
             ethRaw.setGasLimit(BigInteger.valueOf(21000));
             ethRaw.setValue(ethToWei(amount));

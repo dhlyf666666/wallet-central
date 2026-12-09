@@ -58,14 +58,12 @@ public class TronUtil {
 
     private static final String GRPC_ENDPOINT = SpringContextUtil.getProperty("tronnode.grpc.endpoint");
     private static final String SOLIDITY_GRPC_ENDPOINT = SpringContextUtil.getProperty("tronnode.solidity.grpc.endpoint");
-    private static final ApiWrapper client = new ApiWrapper(GRPC_ENDPOINT, SOLIDITY_GRPC_ENDPOINT, "ce29aabbcc96e58ea38fc29be6c68dfd2a14e498644ea4f1367f2b3b36445c6d");
+    private static final String READONLY_GRPC_STUB_SCALAR = "0000000000000000000000000000000000000000000000000000000000000001";
+    private static final ApiWrapper client = new ApiWrapper(GRPC_ENDPOINT, SOLIDITY_GRPC_ENDPOINT, READONLY_GRPC_STUB_SCALAR);
 
     private static final String coolWalletUrl = SpringContextUtil.getProperty("coolwallet.url");
 
-
     private static final String hotWalletAddress = SpringContextUtil.getProperty("hot.wallet.address");
-
-    private static final String hotWalletPrivateKey = SpringContextUtil.getProperty("hot.wallet.privatekey");
 
 
 
@@ -299,13 +297,11 @@ public class TronUtil {
 
     public static String transferTrc20Raw(String contractAddress, String toAddress,
                                           BigDecimal amount, Integer decimal,
-                                          String fromAddress, String privateKey) {
+                                          String fromAddress) {
         JSONObject param = new JSONObject();
-//        param.put("contract_address", toHexAddress(contractAddress));
         param.put("contract_address", contractAddress);
         param.put("function_selector", "transfer(address,uint256)");
         List<Type> inputParameters = new ArrayList<>();
-//        inputParameters.add(new Address(toHexAddress(toAddress).substring(2)));
         inputParameters.add(new Address(toAddress));
         BigInteger amountInteger = convertToMinimalUnit(amount, decimal);
         log.info("amount:{} amountInteger:{} decimal:{} ",amount, amountInteger, decimal);
@@ -313,10 +309,8 @@ public class TronUtil {
         String parameter = FunctionEncoder.encodeConstructor(inputParameters);
         param.put("parameter", parameter);
 
-//        param.put("owner_address", toHexAddress(hotWalletAddress));
         param.put("owner_address", fromAddress);
         param.put("visible",true);
-//        param.put("visible",true);
         param.put("call_value", 0);
         param.put("fee_limit", 50000000L);
         String url = trongridUrl + "/wallet/triggersmartcontract";
@@ -324,14 +318,10 @@ public class TronUtil {
         log.info("transferTrc20Raw triggerconstantcontract url:{} param:{}",url, paramStr);
         String createtransactionResult = HttpUtil.createPost(url)
                 .header("Content-Type", "application/json")
-                
-                .header("TRON-PRO-API-KEY","a8a8cdd6-b471-4103-a0d9-0e5a5eb55dbe")
-//                .header("TRON-PRO-API-KEY","cf83ec51-156c-41cc-870b-77144e26c1b8")
                 .body(paramStr)
                 .execute().body();
         log.info("transferTrc20Raw triggerconstantcontract result:{}",createtransactionResult);
         JSONObject resultJson = JSONObject.parseObject(createtransactionResult);
-//        log.info("transferTrc20Raw transaction:{}",resultJson.toJSONString());
         JSONObject transaction = resultJson.getJSONObject("transaction");
         if(transaction == null){
             log.error("toAddress:{} amount:{} transferTrxRaw error:{}",toAddress, amount.stripTrailingZeros().toPlainString(), resultJson.toJSONString());
@@ -339,7 +329,7 @@ public class TronUtil {
         }
 
         Trc20Raw trc20Raw = JSONObject.parseObject(transaction.toJSONString(), Trc20Raw.class);
-        trc20Raw.setPrivateKey(privateKey);
+        trc20Raw.setFromAddress(fromAddress);
         RequestData requestData = CoolWalletFormatParam.formatParma(trc20Raw, com.dhlyf.walletmodel.common.Chain.TRX);
         String requestCoolWalletParam = JSONObject.toJSONString(requestData);
         String coolWalletResult = HttpUtil.createPost(coolWalletUrl+"/sign/trc20")
@@ -356,12 +346,9 @@ public class TronUtil {
             String broadcasthexParam = jsonObjectGB.toJSONString();
             log.info("transferTrc20Raw broadcasthexParam:{}",broadcasthexParam);
             String broadcasthexResult = HttpUtil.createPost(trongridUrl + "/wallet/broadcasthex")
-                    
-                    .header("TRON-PRO-API-KEY","a8a8cdd6-b471-4103-a0d9-0e5a5eb55dbe")
                     .header("Content-Type", "application/json")
                     .body(broadcasthexParam)
                     .execute().body();
-
 
             JSONObject transationCompelet = JSONObject.parseObject(broadcasthexResult);
             log.info("transferTrc20Raw broadcasthexResult:{}",transationCompelet.toJSONString());
@@ -378,89 +365,10 @@ public class TronUtil {
     }
 
     public static String transferTrc20Raw(String contractAddress, String toAddress, BigDecimal amount, Integer decimal) {
-
-        JSONObject param = new JSONObject();
-//        param.put("contract_address", toHexAddress(contractAddress));
-        param.put("contract_address", contractAddress);
-        param.put("function_selector", "transfer(address,uint256)");
-        List<Type> inputParameters = new ArrayList<>();
-//        inputParameters.add(new Address(toHexAddress(toAddress).substring(2)));
-        inputParameters.add(new Address(toAddress));
-        BigInteger amountInteger = convertToMinimalUnit(amount, decimal);
-        log.info("amount:{} amountInteger:{} decimal:{} ",amount, amountInteger, decimal);
-        inputParameters.add(new Uint256(amountInteger));
-        String parameter = FunctionEncoder.encodeConstructor(inputParameters);
-        param.put("parameter", parameter);
-
-//        param.put("owner_address", toHexAddress(hotWalletAddress));
-        param.put("owner_address", hotWalletAddress);
-        param.put("visible",true);
-//        param.put("visible",true);
-        param.put("call_value", 0);
-        param.put("fee_limit", 50000000L);
-        String url = trongridUrl + "/wallet/triggersmartcontract";
-        String paramStr = param.toJSONString();
-        log.info("transferTrc20Raw triggerconstantcontract url:{} param:{}",url, paramStr);
-        String createtransactionResult = HttpUtil.createPost(url)
-                .header("Content-Type", "application/json")
-                
-                .header("TRON-PRO-API-KEY","a8a8cdd6-b471-4103-a0d9-0e5a5eb55dbe")
-//                .header("TRON-PRO-API-KEY","cf83ec51-156c-41cc-870b-77144e26c1b8")
-                .body(paramStr)
-                .execute().body();
-        log.info("transferTrc20Raw triggerconstantcontract result:{}",createtransactionResult);
-        JSONObject resultJson = JSONObject.parseObject(createtransactionResult);
-//        log.info("transferTrc20Raw transaction:{}",resultJson.toJSONString());
-        JSONObject transaction = resultJson.getJSONObject("transaction");
-        if(transaction == null){
-            log.error("toAddress:{} amount:{} transferTrxRaw error:{}",toAddress, amount.stripTrailingZeros().toPlainString(), resultJson.toJSONString());
-            throw new RuntimeException(resultJson.toJSONString());
-        }
-
-        Trc20Raw trc20Raw = JSONObject.parseObject(transaction.toJSONString(), Trc20Raw.class);
-        trc20Raw.setPrivateKey(hotWalletPrivateKey);
-        RequestData requestData = CoolWalletFormatParam.formatParma(trc20Raw, com.dhlyf.walletmodel.common.Chain.TRX);
-        String requestCoolWalletParam = JSONObject.toJSONString(requestData);
-        String coolWalletResult = HttpUtil.createPost(coolWalletUrl+"/sign/trc20")
-                .header("Content-Type", "application/json")
-                .body(requestCoolWalletParam)
-                .execute().body();
-
-        CommonResult commonResult = JSONObject.parseObject(coolWalletResult, CommonResult.class);
-        if(commonResult.getCode() == 0){
-            String signReulst = (String) commonResult.getData();
-            JSONObject jsonObjectGB = new JSONObject();
-            jsonObjectGB.put("transaction", signReulst);
-
-            String broadcasthexParam = jsonObjectGB.toJSONString();
-            log.info("transferTrc20Raw broadcasthexParam:{}",broadcasthexParam);
-            String broadcasthexResult = HttpUtil.createPost(trongridUrl + "/wallet/broadcasthex")
-                    
-                    .header("TRON-PRO-API-KEY","a8a8cdd6-b471-4103-a0d9-0e5a5eb55dbe")
-                    .header("Content-Type", "application/json")
-                    .body(broadcasthexParam)
-                    .execute().body();
-
-
-            JSONObject transationCompelet = JSONObject.parseObject(broadcasthexResult);
-            log.info("transferTrc20Raw broadcasthexResult:{}",transationCompelet.toJSONString());
-            if (transationCompelet.getBoolean("result")) {
-                return transationCompelet.getString("txid");
-            } else {
-                log.error(String.format("签名交易失败:{}",transationCompelet.toJSONString()));
-                throw new RuntimeException(transationCompelet.toJSONString());
-            }
-        }else{
-            log.error("toAddress:{} amount:{} transferTrxRaw error:{}",toAddress, amount.stripTrailingZeros().toPlainString(), coolWalletResult);
-            throw new RuntimeException(coolWalletResult);
-        }
-
+        return transferTrc20Raw(contractAddress, toAddress, amount, decimal, hotWalletAddress);
     }
 
-
-//    {"visible":true,"txID":"e59e85f372087ebfe77edda626ff59c89193b9f3fb0bf9109dcddbad5d1fe70b","raw_data":{"contract":[{"parameter":{"value":{"amount":1000,"owner_address":"TZ4UXDV5ZhNW7fb2AMSbgfAEZ7hWsnYS2g","to_address":"TPswDDCAWhJAZGdHPidFg5nEf8TkNToDX1"},"type_url":"type.googleapis.com/protocol.TransferContract"},"type":"TransferContract"}],"ref_block_bytes":"0ea7","ref_block_hash":"87311f50b8c18de3","expiration":1713302559000,"timestamp":1713302501668},"raw_data_hex":"0a020ea7220887311f50b8c18de34098b2a9c6ee315a66080112620a2d747970652e676f6f676c65617069732e636f6d2f70726f746f636f6c2e5472616e73666572436f6e747261637412310a1541fd49eda0f23ff7ec1d03b52c3a45991c24cd440e12154198927ffb9f554dc4a453c64b2e553a02d6df514b18e80770a4f2a5c6ee31"}
-
-    public static String transferTrxRaw(String toAddress, BigDecimal amount, String fromAddress, String privateKey) {
+    public static String transferTrxRaw(String toAddress, BigDecimal amount, String fromAddress) {
         String url = trongridUrl + "/wallet/createtransaction";
         JSONObject param = new JSONObject();
         param.put("owner_address",fromAddress);
@@ -470,9 +378,6 @@ public class TronUtil {
         log.info("transferTrxRaw param:{}",param.toJSONString());
         String createtransactionResult = HttpUtil.createPost(url)
                 .header("Content-Type", "application/json")
-                
-                .header("TRON-PRO-API-KEY","a8a8cdd6-b471-4103-a0d9-0e5a5eb55dbe")
-//                .header("TRON-PRO-API-KEY","cf83ec51-156c-41cc-870b-77144e26c1b8")
                 .body(param.toJSONString())
                 .execute().body();
         JSONObject resultJson = JSONObject.parseObject(createtransactionResult);
@@ -483,7 +388,7 @@ public class TronUtil {
         }
 
         TrxRaw trxRaw = JSONObject.parseObject(resultJson.toJSONString(), TrxRaw.class);
-        trxRaw.setPrivateKey(privateKey);
+        trxRaw.setFromAddress(fromAddress);
         RequestData requestData = CoolWalletFormatParam.formatParma(trxRaw, com.dhlyf.walletmodel.common.Chain.TRX);
         String requestCoolWalletParam = JSONObject.toJSONString(requestData);
 
@@ -501,12 +406,9 @@ public class TronUtil {
             jsonObjectGB.put("transaction", signReulst);
 
             String broadcasthexResult = HttpUtil.createPost(trongridUrl + "/wallet/broadcasthex")
-                    
-                    .header("TRON-PRO-API-KEY","a8a8cdd6-b471-4103-a0d9-0e5a5eb55dbe")
                     .header("Content-Type", "application/json")
                     .body(jsonObjectGB.toJSONString())
                     .execute().body();
-
 
             JSONObject transationCompelet = JSONObject.parseObject(broadcasthexResult);
             log.info("transferTrxRaw broadcasthexResult:{}",transationCompelet.toJSONString());
@@ -524,65 +426,7 @@ public class TronUtil {
     }
 
     public static String transferTrxRaw(String toAddress, BigDecimal amount) {
-        String url = trongridUrl + "/wallet/createtransaction";
-        JSONObject param = new JSONObject();
-        param.put("owner_address",hotWalletAddress);
-        param.put("to_address",toAddress);
-        param.put("amount",amount.multiply(trxDecimal).toBigInteger());
-        param.put("visible",true);
-        log.info("transferTrxRaw param:{}",param.toJSONString());
-        String createtransactionResult = HttpUtil.createPost(url)
-                .header("Content-Type", "application/json")
-                
-                .header("TRON-PRO-API-KEY","a8a8cdd6-b471-4103-a0d9-0e5a5eb55dbe")
-//                .header("TRON-PRO-API-KEY","cf83ec51-156c-41cc-870b-77144e26c1b8")
-                .body(param.toJSONString())
-                .execute().body();
-        JSONObject resultJson = JSONObject.parseObject(createtransactionResult);
-        JSONObject rawData = resultJson.getJSONObject("raw_data");
-        if(rawData == null){
-            log.error("toAddress:{} amount:{} transferTrxRaw error:{}",toAddress, amount.stripTrailingZeros().toPlainString(), resultJson.toJSONString());
-            throw new RuntimeException(resultJson.toJSONString());
-        }
-
-        TrxRaw trxRaw = JSONObject.parseObject(resultJson.toJSONString(), TrxRaw.class);
-        trxRaw.setPrivateKey(hotWalletPrivateKey);
-        RequestData requestData = CoolWalletFormatParam.formatParma(trxRaw, com.dhlyf.walletmodel.common.Chain.TRX);
-        String requestCoolWalletParam = JSONObject.toJSONString(requestData);
-
-        String coolWalletResult = HttpUtil.createPost(coolWalletUrl+"/sign/trx")
-                .header("Content-Type", "application/json")
-                .body(requestCoolWalletParam)
-                .execute().body();
-
-        log.info("transferTrxRaw coolWalletParam:{} coolWalletResult:{}",requestCoolWalletParam, coolWalletResult);
-
-        CommonResult commonResult = JSONObject.parseObject(coolWalletResult, CommonResult.class);
-        if(commonResult.getCode() == 0){
-            String signReulst = (String) commonResult.getData();
-            JSONObject jsonObjectGB = new JSONObject();
-            jsonObjectGB.put("transaction", signReulst);
-
-            String broadcasthexResult = HttpUtil.createPost(trongridUrl + "/wallet/broadcasthex")
-                    
-                    .header("TRON-PRO-API-KEY","a8a8cdd6-b471-4103-a0d9-0e5a5eb55dbe")
-                    .header("Content-Type", "application/json")
-                    .body(jsonObjectGB.toJSONString())
-                    .execute().body();
-
-
-            JSONObject transationCompelet = JSONObject.parseObject(broadcasthexResult);
-            log.info("transferTrxRaw broadcasthexResult:{}",transationCompelet.toJSONString());
-            if (transationCompelet.getBoolean("result")) {
-                return transationCompelet.getString("txid");
-            } else {
-                log.error(String.format("签名交易失败:{}",transationCompelet.toJSONString()));
-                throw new RuntimeException(transationCompelet.toJSONString());
-            }
-        }else{
-            log.error("toAddress:{} amount:{} transferTrxRaw error:{}",toAddress, amount.stripTrailingZeros().toPlainString(), coolWalletResult);
-            throw new RuntimeException(coolWalletResult);
-        }
+        return transferTrxRaw(toAddress, amount, hotWalletAddress);
     }
 
     //创建一个地址

@@ -31,10 +31,16 @@ vendor/
 # 日志文件
 *.log
 
-# 包含敏感信息的文件
+# 包含敏感信息的文件（严禁提交任何密钥库或环境变量文件）
 *.key
 *.pem
 *.keystore
+*.v3.json
+*.keystore.json
+*.env
+.env*
+.keys/
+logs/
 
 # 临时文件
 *.tmp

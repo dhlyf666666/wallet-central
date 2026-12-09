@@ -39,14 +39,12 @@ public class AleoChainServiceImpl implements ChainService {
     }
 
     @Override
-    public String transfer(String address, BigDecimal amount, String fromAddress, String fromPrivateKey){
-//        return AleoUtil.transferTrxRaw(address,amount,fromAddress,fromPrivateKey);
-        return "";
+    public String transfer(String address, BigDecimal amount, String fromAddress){
+        return AleoUtil.transferRaw(address, amount, fromAddress);
     };
 
     @Override
-    public String transferToken(String contract, Integer coinDecimals, String address, BigDecimal amount, String fromAddress, String fromPrivateKey){
-//        return AleoUtil.transferTrc20Raw(contract,address,amount,coinDecimals,fromAddress,fromPrivateKey);
+    public String transferToken(String contract, Integer coinDecimals, String address, BigDecimal amount, String fromAddress){
         return "";
     };
 

@@ -40,9 +40,6 @@ public class XrpChainServiceImpl implements ChainService {
     @Value("${xrp.hotWalletAddress}")
     private String hotWalletAddress;
 
-    @Value("${xrp.hotWalletPrivateKey}")
-    private String hotWalletPrivateKey;
-
     @Value("${coolwallet.url}")
     private String coolWalletUrl;
 
@@ -75,11 +72,11 @@ public class XrpChainServiceImpl implements ChainService {
 
     @Override
     public String transfer(String address, BigDecimal amount) {
-        return transfer(address, amount, hotWalletAddress, hotWalletPrivateKey);
+        return transfer(address, amount, hotWalletAddress);
     }
 
     @Override
-    public String transfer(String address, BigDecimal amount, String fromAddress, String fromPrivateKey) {
+    public String transfer(String address, BigDecimal amount, String fromAddress) {
         try {
             long drops = amount.multiply(DROPS_PER_XRP).longValue();
             long seq = fetchAccountSequence(fromAddress);
@@ -92,7 +89,6 @@ public class XrpChainServiceImpl implements ChainService {
                     .feeDrops(DEFAULT_FEE_DROPS)
                     .sequence(seq)
                     .lastLedgerSequence(latestLedger + 20)
-                    .privateKey(fromPrivateKey)
                     .build();
 
             String txBlobHex = coolSign(raw);

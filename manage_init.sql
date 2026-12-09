@@ -33,15 +33,16 @@ CREATE TABLE IF NOT EXISTS `account_transaction` (
 
 CREATE TABLE IF NOT EXISTS `address` (
     `id` bigint(20) NOT NULL AUTO_INCREMENT COMMENT 'id',
-    `address` varchar(255) NOT NULL COMMENT '地址',
-    `private_key` varchar(512) NOT NULL COMMENT '加密私钥',
+    `address` varchar(255) NOT NULL COMMENT '链上公开地址',
+    `hd_path` varchar(128) NOT NULL DEFAULT '' COMMENT 'BIP-44 / SLIP-0010 HD 派生路径标识（私钥永不入库，仅驻留冷库 Keystore V3）',
+    `key_fingerprint` varchar(64) NOT NULL DEFAULT '' COMMENT '公钥 SHA-256 指纹',
     `chain_type` varchar(255) DEFAULT '' COMMENT '主链类型',
     `ref_wallet_id` bigint(20) DEFAULT NULL COMMENT '关联钱包ID',
     `ctime` timestamp NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     `mtime` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     PRIMARY KEY (`id`),
     UNIQUE KEY `uk_chain_address` (`chain_type`, `address`)
-) ENGINE=InnoDB AUTO_INCREMENT=1 DEFAULT CHARSET=utf8mb4 COMMENT='充值地址表';
+) ENGINE=InnoDB AUTO_INCREMENT=1 DEFAULT CHARSET=utf8mb4 COMMENT='充值地址表（零私钥存储）';
 
 CREATE TABLE IF NOT EXISTS `coin` (
     `id` bigint(20) NOT NULL AUTO_INCREMENT COMMENT 'id',

@@ -5,7 +5,6 @@ import lombok.ToString;
 
 @Data
 public class FilRaw {
-    @ToString.Exclude
-    private String privateKey;
+    private String fromAddress;
     private String data;
 }

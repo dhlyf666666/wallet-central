@@ -26,32 +26,21 @@ public class BTCChainServiceImpl implements ChainService {
     BitcoinRPCClient rpcClient;
     @Value("${hot.wallet.address}")
     private String hotWalletAddress;
-    @Value("${hot.wallet.privatekey}")
-    private String hotWalletAddressPrivatekey;
+
     @Override
     public Long getNowBlockNumber() {
         return Long.valueOf(rpcClient.getBlockCount());
     }
 
-//    @Override
-//    public String transferToken(String contract, Integer coinDecimals, String address, BigDecimal amount) {
-//        return null;
-//    }
-
     @Override
     public String transfer(String address, BigDecimal amount) {
-        return rpcClient.transferRaw(address,amount,hotWalletAddress,hotWalletAddressPrivatekey);
+        return rpcClient.transferRaw(address, amount, hotWalletAddress);
     }
 
     @Override
-    public String transfer(String address, BigDecimal amount, String fromAddress, String fromPrivateKey){
-        return rpcClient.transferRaw(address,amount,fromAddress,fromPrivateKey);
+    public String transfer(String address, BigDecimal amount, String fromAddress){
+        return rpcClient.transferRaw(address, amount, fromAddress);
     };
-
-//    @Override
-//    public String transferToken(String contract, Integer coinDecimals, String address, BigDecimal amount, String fromAddress, String fromPrivateKey){
-//        return rpcClient.transferTrc20Raw(contract,address,amount,coinDecimals,fromAddress,fromPrivateKey);
-//    };
 
     @Override
     public BigDecimal getGas(){

@@ -39,14 +39,9 @@ public class FILChainServiceImpl implements ChainService {
     }
 
     @Override
-    public String transfer(String address, BigDecimal amount, String fromAddress, String fromPrivateKey){
-        return FilUtil.transferFilRaw(address,amount,fromAddress,fromPrivateKey);
+    public String transfer(String address, BigDecimal amount, String fromAddress){
+        return FilUtil.transferFilRaw(address, amount, fromAddress);
     };
-
-//    @Override
-//    public String transferToken(String contract, Integer coinDecimals, String address, BigDecimal amount, String fromAddress, String fromPrivateKey){
-//        return FilUtil.transferTrc20Raw(contract,address,amount,coinDecimals,fromAddress,fromPrivateKey);
-//    };
 
     @Override
     public BigDecimal getGas(){

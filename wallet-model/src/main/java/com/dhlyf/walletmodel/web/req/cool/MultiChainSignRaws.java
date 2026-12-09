@@ -19,8 +19,7 @@ public final class MultiChainSignRaws {
     @NoArgsConstructor
     @AllArgsConstructor
     public static class SuiRaw {
-        @ToString.Exclude
-        private String privateKey;
+        private String fromAddress;
         /** Sui RPC 构建出的未签名 BCS TransactionData (Base64) */
         private String txBytesBase64;
     }
@@ -30,8 +29,7 @@ public final class MultiChainSignRaws {
     @NoArgsConstructor
     @AllArgsConstructor
     public static class AptRaw {
-        @ToString.Exclude
-        private String privateKey;
+        private String fromAddress;
         /** Aptos encode_submission 返回的待签字节 (0x Hex) */
         private String signingMessageHex;
     }
@@ -41,8 +39,6 @@ public final class MultiChainSignRaws {
     @NoArgsConstructor
     @AllArgsConstructor
     public static class TonRaw {
-        @ToString.Exclude
-        private String privateKey;
         private String fromAddress;
         private String toAddress;
         /** 纳吨金额 (1 TON = 10^9 nanoton) */
@@ -58,8 +54,6 @@ public final class MultiChainSignRaws {
     @NoArgsConstructor
     @AllArgsConstructor
     public static class XrpRaw {
-        @ToString.Exclude
-        private String privateKey;
         private String fromAddress;
         private String toAddress;
         /** 1 XRP = 1,000,000 drops */
@@ -76,8 +70,6 @@ public final class MultiChainSignRaws {
     @AllArgsConstructor
     public static class UtxoRaw {
         private String chain;
-        @ToString.Exclude
-        private String privateKey;
         private String fromAddress;
         private String toAddress;
         /** 最小单位聪 (1 LTC/DOGE = 10^8 satoshis/koinus) */

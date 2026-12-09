@@ -45,9 +45,6 @@ public class SolChainServiceImpl implements ChainService {
     @Value("${sol.hotWalletAddress}")
     private String hotWalletAddress;
 
-    @Value("${sol.hotWalletPrivateKey}")
-    private String hotWalletPrivateKey;
-
     @Value("${coolwallet.url}")
     private String coolWalletUrl;
 
@@ -88,11 +85,11 @@ public class SolChainServiceImpl implements ChainService {
 
     @Override
     public String transfer(String address, BigDecimal amount) {
-        return transfer(address, amount, hotWalletAddress, hotWalletPrivateKey);
+        return transfer(address, amount, hotWalletAddress);
     }
 
     @Override
-    public String transfer(String address, BigDecimal amount, String fromAddress, String fromPrivateKey) {
+    public String transfer(String address, BigDecimal amount, String fromAddress) {
         try {
             long lamports = amount.multiply(LAMPORTS_PER_SOL).longValue();
             SolRaw raw = SolRaw.builder()
@@ -101,7 +98,6 @@ public class SolChainServiceImpl implements ChainService {
                     .toAddress(address)
                     .amount(lamports)
                     .recentBlockhash(fetchLatestBlockhash())
-                    .privateKey(fromPrivateKey)
                     .build();
             String wireBase64 = coolSign(raw);
             return broadcastWireTx(wireBase64);
@@ -116,12 +112,12 @@ public class SolChainServiceImpl implements ChainService {
 
     @Override
     public String transferToken(String contract, Integer coinDecimals, String address, BigDecimal amount) {
-        return transferToken(contract, coinDecimals, address, amount, hotWalletAddress, hotWalletPrivateKey);
+        return transferToken(contract, coinDecimals, address, amount, hotWalletAddress);
     }
 
     @Override
     public String transferToken(String contract, Integer coinDecimals, String address, BigDecimal amount,
-                                String fromAddress, String fromPrivateKey) {
+                                String fromAddress) {
         try {
             int decimals = coinDecimals != null ? coinDecimals : 6;
             long rawUnits = amount.multiply(BigDecimal.TEN.pow(decimals)).longValue();
@@ -138,7 +134,6 @@ public class SolChainServiceImpl implements ChainService {
                     .decimals(decimals)
                     .amount(rawUnits)
                     .recentBlockhash(fetchLatestBlockhash())
-                    .privateKey(fromPrivateKey)
                     .build();
             String wireBase64 = coolSign(raw);
             return broadcastWireTx(wireBase64);

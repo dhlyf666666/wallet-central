@@ -51,9 +51,6 @@ public class TonChainServiceImpl implements ChainService {
     @Value("${ton.hotWalletAddress}")
     private String hotWalletAddress;
 
-    @Value("${ton.hotWalletPrivateKey}")
-    private String hotWalletPrivateKey;
-
     @Value("${coolwallet.url}")
     private String coolWalletUrl;
 
@@ -109,11 +106,11 @@ public class TonChainServiceImpl implements ChainService {
 
     @Override
     public String transfer(String address, BigDecimal amount) {
-        return transfer(address, amount, hotWalletAddress, hotWalletPrivateKey);
+        return transfer(address, amount, hotWalletAddress);
     }
 
     @Override
-    public String transfer(String address, BigDecimal amount, String fromAddress, String fromPrivateKey) {
+    public String transfer(String address, BigDecimal amount, String fromAddress) {
         try {
             long nanoAmount = amount.multiply(NANOTON_PER_TON).longValue();
             long seqno = queryWalletSeqno(fromAddress);
@@ -123,7 +120,6 @@ public class TonChainServiceImpl implements ChainService {
                     .nanoAmount(nanoAmount)
                     .seqno(seqno)
                     .validUntil(Instant.now().getEpochSecond() + 300)
-                    .privateKey(fromPrivateKey)
                     .build();
             JSONObject signedJson = JSONObject.parseObject(coolSign(raw));
             return broadcastBoc(signedJson.getString("boc"));
@@ -138,12 +134,12 @@ public class TonChainServiceImpl implements ChainService {
 
     @Override
     public String transferToken(String contract, Integer coinDecimals, String address, BigDecimal amount) {
-        return transferToken(contract, coinDecimals, address, amount, hotWalletAddress, hotWalletPrivateKey);
+        return transferToken(contract, coinDecimals, address, amount, hotWalletAddress);
     }
 
     @Override
     public String transferToken(String contract, Integer coinDecimals, String address, BigDecimal amount,
-                                String fromAddress, String fromPrivateKey) {
+                                String fromAddress) {
         try {
             int decimals = coinDecimals != null ? coinDecimals : 6;
             long jettonUnits = amount.multiply(BigDecimal.TEN.pow(decimals)).longValue();
@@ -154,7 +150,6 @@ public class TonChainServiceImpl implements ChainService {
                     .nanoAmount(jettonUnits)
                     .seqno(seqno)
                     .validUntil(Instant.now().getEpochSecond() + 300)
-                    .privateKey(fromPrivateKey)
                     .build();
             JSONObject signedJson = JSONObject.parseObject(coolSign(raw));
             return broadcastBoc(signedJson.getString("boc"));

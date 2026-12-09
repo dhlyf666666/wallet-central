@@ -36,8 +36,12 @@ import java.util.concurrent.atomic.AtomicLong;
 public class MockEvmRpcController {
 
     private static final BigInteger DEFAULT_GAS_PRICE = BigInteger.valueOf(1_000_000_000L); // 1 Gwei
+    private static final BigInteger SANDBOX_HOT_GENESIS = Convert.toWei("100", Convert.Unit.ETHER).toBigInteger();
 
-    @Value("${mock.evm.hot-wallet-address:0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266}")
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.dhlyf.walletcold.security.ColdKeyVault coldKeyVault;
+
+    @Value("${mock.evm.hot-wallet-address:}")
     private String initialHotWallet;
 
     private final AtomicLong blockHeight = new AtomicLong(100L);
@@ -48,12 +52,22 @@ public class MockEvmRpcController {
 
     @PostConstruct
     public void initGenesis() {
-        // 为默认热钱包预置 100 ETH 初始测试资金
-        weiBalances.put(initialHotWallet.toLowerCase(), Convert.toWei("100", Convert.Unit.ETHER).toBigInteger());
+        if (initialHotWallet != null && !initialHotWallet.isBlank()) {
+            weiBalances.put(initialHotWallet.toLowerCase(), SANDBOX_HOT_GENESIS);
+        }
+        syncVaultHotWalletGenesis();
+    }
+
+    private void syncVaultHotWalletGenesis() {
+        String vaultEthHot = coldKeyVault.getHotWalletAddress(com.dhlyf.walletmodel.common.Chain.ETH);
+        if (vaultEthHot != null && !vaultEthHot.isBlank()) {
+            weiBalances.putIfAbsent(vaultEthHot.toLowerCase(), SANDBOX_HOT_GENESIS);
+        }
     }
 
     @PostMapping
     public JSONObject handleJsonRpc(@RequestBody JSONObject req) throws Exception {
+        syncVaultHotWalletGenesis();
         String method = req.getString("method");
         Object id = req.get("id");
         JSONArray params = req.getJSONArray("params");

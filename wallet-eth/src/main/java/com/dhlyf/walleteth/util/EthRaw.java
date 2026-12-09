@@ -8,8 +8,7 @@ import java.math.BigInteger;
 @Data
 public class EthRaw {
 
-    @ToString.Exclude
-    private String privateKey;
+    private String fromAddress;
     private String toAddress;
     private String contractAddress;
     private BigInteger value;

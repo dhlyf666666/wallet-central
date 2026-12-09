@@ -42,13 +42,13 @@ public class ETHChainServiceImpl implements ChainService {
     }
 
     @Override
-    public String transfer(String address, BigDecimal amount, String fromAddress, String fromPrivateKey) {
-        return EthUtil.transferEthRaw(address, amount, fromAddress, fromPrivateKey);
+    public String transfer(String address, BigDecimal amount, String fromAddress) {
+        return EthUtil.transferEthRaw(address, amount, fromAddress);
     }
 
     @Override
-    public String transferToken(String contract, Integer coinDecimals, String address, BigDecimal amount, String fromAddress, String fromPrivateKey) {
-        return EthUtil.transferErc20Raw(contract, coinDecimals, address, amount, fromAddress, fromPrivateKey);
+    public String transferToken(String contract, Integer coinDecimals, String address, BigDecimal amount, String fromAddress) {
+        return EthUtil.transferErc20Raw(contract, coinDecimals, address, amount, fromAddress);
     }
 
     @Override

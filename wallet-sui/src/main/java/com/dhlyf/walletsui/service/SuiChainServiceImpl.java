@@ -50,9 +50,6 @@ public class SuiChainServiceImpl implements ChainService {
     @Value("${sui.hotWalletAddress}")
     private String hotWalletAddress;
 
-    @Value("${sui.hotWalletPrivateKey}")
-    private String hotWalletPrivateKey;
-
     @Value("${coolwallet.url}")
     private String coolWalletUrl;
 
@@ -93,11 +90,11 @@ public class SuiChainServiceImpl implements ChainService {
 
     @Override
     public String transfer(String address, BigDecimal amount) {
-        return transfer(address, amount, hotWalletAddress, hotWalletPrivateKey);
+        return transfer(address, amount, hotWalletAddress);
     }
 
     @Override
-    public String transfer(String address, BigDecimal amount, String fromAddress, String fromPrivateKey) {
+    public String transfer(String address, BigDecimal amount, String fromAddress) {
         try {
             long mistAmount = amount.multiply(MIST_PER_SUI).longValue();
             List<String> inputCoins = listCoinObjectIds(fromAddress, NATIVE_SUI_COIN_TYPE);
@@ -110,7 +107,7 @@ public class SuiChainServiceImpl implements ChainService {
             ));
             JSONObject buildResp = rpcCall("unsafe_paySui", params);
             String txBytes = extractTxBytes(buildResp);
-            String sigBase64 = coolSign(txBytes, fromPrivateKey);
+            String sigBase64 = coolSign(txBytes, fromAddress);
             return executeSignedTx(txBytes, sigBase64);
         } catch (Exception e) {
             log.error("[SUI] 原生 SUI 转账失败 to={}, amount={}", address, amount, e);
@@ -123,12 +120,12 @@ public class SuiChainServiceImpl implements ChainService {
 
     @Override
     public String transferToken(String contract, Integer coinDecimals, String address, BigDecimal amount) {
-        return transferToken(contract, coinDecimals, address, amount, hotWalletAddress, hotWalletPrivateKey);
+        return transferToken(contract, coinDecimals, address, amount, hotWalletAddress);
     }
 
     @Override
     public String transferToken(String contract, Integer coinDecimals, String address, BigDecimal amount,
-                                String fromAddress, String fromPrivateKey) {
+                                String fromAddress) {
         try {
             int decimals = coinDecimals != null ? coinDecimals : 6;
             long rawUnits = amount.multiply(BigDecimal.TEN.pow(decimals)).longValue();
@@ -143,7 +140,7 @@ public class SuiChainServiceImpl implements ChainService {
 
             JSONObject buildResp = rpcCall("unsafe_pay", params);
             String txBytes = extractTxBytes(buildResp);
-            String sigBase64 = coolSign(txBytes, fromPrivateKey);
+            String sigBase64 = coolSign(txBytes, fromAddress);
             return executeSignedTx(txBytes, sigBase64);
         } catch (Exception e) {
             log.error("[SUI] Move Coin 转账失败 coinType={}, to={}, amount={}", contract, address, amount, e);
@@ -246,10 +243,10 @@ public class SuiChainServiceImpl implements ChainService {
         return res.getString("txBytes");
     }
 
-    private String coolSign(String txBytesBase64, String privateKey) {
+    private String coolSign(String txBytesBase64, String fromAddress) {
         MultiChainSignRaws.SuiRaw raw = MultiChainSignRaws.SuiRaw.builder()
+                .fromAddress(fromAddress)
                 .txBytesBase64(txBytesBase64)
-                .privateKey(privateKey)
                 .build();
         RequestData<?> req = CoolWalletFormatParam.formatParma(raw, Chain.SUI);
         String body = HttpUtil.createPost(coolWalletUrl + "/sign/sui")

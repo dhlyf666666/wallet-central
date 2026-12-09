@@ -790,7 +790,7 @@ public class BitcoinRPCClient implements Bitcoin {
         }
     }
 
-    public String transferRaw(String toAddress, BigDecimal transferAmount, String fromAddress, String privateKey) {
+    public String transferRaw(String toAddress, BigDecimal transferAmount, String fromAddress) {
         //获取fromAddress的utxo
         List<Unspent> unspentList = listUnspent(fromAddress);
         if (unspentList == null || unspentList.size() == 0) {
@@ -806,7 +806,6 @@ public class BitcoinRPCClient implements Bitcoin {
         //计算手续费
         Long fee = getTransferFee(estimatedSize);
         BtcRaw btcRaw = new BtcRaw();
-        btcRaw.setPrivateKey(privateKey);
         btcRaw.setFee(fee);
         btcRaw.setRecevieAddr(toAddress);
         btcRaw.setFromAddr(fromAddress);

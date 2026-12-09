@@ -32,8 +32,6 @@ public class FilUtil {
     private static final String rpcAddress = SpringContextUtil.getProperty("fil.rpcAddress");;
 
     private static final String hotWalletAddress = SpringContextUtil.getProperty("hot.wallet.address");
-
-    private static final String hotWalletPrivateKey = SpringContextUtil.getProperty("hot.wallet.privatekey");
     private static final String coolWalletUrl = SpringContextUtil.getProperty("coolwallet.url");
 
     public static Long getNowBlockNumber() {
@@ -47,7 +45,6 @@ public class FilUtil {
 
         TransactionsFil response =  HttpRequest.post(URI.create(rpcAddress))
                 .addHeader("Content-Type", "application/json")
-//                .authenticator(new BaseAuthenticator(PROJECT_ID, SECRET))
                 .bodyJson(par)
                 .execute()
                 .asValue(TransactionsFil.class);
@@ -69,7 +66,6 @@ public class FilUtil {
         log.info(rpcAddress);
         TransactionsFil response =  HttpRequest.post(URI.create(rpcAddress))
                 .addHeader("Content-Type", "application/json")
-//                .authenticator(new BaseAuthenticator(PROJECT_ID, SECRET))
                 .bodyJson(par)
                 .execute()
                 .asValue(TransactionsFil.class);
@@ -79,7 +75,6 @@ public class FilUtil {
                 filCids.add(cidItem.getCid());
             }
         }
-//        logger.info(filCids.toString());
         return filCids;
     }
 
@@ -98,12 +93,10 @@ public class FilUtil {
 
         TransactionsFil response =  HttpRequest.post(URI.create(rpcAddress))
                 .addHeader("Content-Type", "application/json")
-//                .authenticator(new BaseAuthenticator(PROJECT_ID, SECRET))
                 .bodyJson(par)
                 .execute()
                 .asValue(TransactionsFil.class);
         List<Result.SecpkMessagesItem> SecpkMessagesList = new ArrayList<>();
-//        log.info("response: {}",response.toString());
         SecpkMessagesList.addAll(response.getResult().getSecpkMessages());
 
         List<MessageItem> MessagesList = new ArrayList<>();
@@ -122,34 +115,10 @@ public class FilUtil {
 
 
     public static String transferFilRaw(String address, BigDecimal amount){
-        return transferFilRaw(address, amount, hotWalletAddress, hotWalletPrivateKey);
+        return transferFilRaw(address, amount, hotWalletAddress);
     }
-//    public static String transferFilRaw(String address, BigDecimal amount) {
-//
-//        BigInteger valueInAttoFIL = filToAttoFIL(amount);
-//
-//
-//        //获取gas
-//        GasResult gas = getGas(GetGas.builder().from(hotWalletAddress)
-//                .to(address)
-//                .value(valueInAttoFIL).build());
-//        //获取nonce
-//        int nonce = getNonce(hotWalletAddress);
-//        //拼装交易参数
-//        Transaction transaction = Transaction.builder().from(hotWalletAddress)
-//                .to(address)
-//                .gasFeeCap(gas.getGasFeeCap())
-//                .gasLimit(gas.getGasLimit().longValue() * 2)
-//                .gasPremium(gas.getGasPremium())
-//                .method(0L)
-//                .nonce((long) nonce)
-//                .params("")
-//                .value(valueInAttoFIL.toString()).build();
-//
-//        return send(transaction, hotWalletPrivateKey);
-//    }
 
-    private static String send(Transaction transaction, String privatekey) {
+    private static String send(Transaction transaction) {
         if (transaction == null || StrUtil.isBlank(transaction.getFrom())
                 || StrUtil.isBlank(transaction.getTo())
                 || StrUtil.isBlank(transaction.getGasFeeCap())
@@ -157,8 +126,7 @@ public class FilUtil {
                 || StrUtil.isBlank(transaction.getValue())
                 || transaction.getGasLimit() == null
                 || transaction.getMethod() == null
-                || transaction.getNonce() == null
-                || StrUtil.isBlank(privatekey)) {
+                || transaction.getNonce() == null) {
             throw new WalletException.Builder()
                     .code(WalletResult.UNKNOWN_ERROR.getCode())
                     .msg(WalletResult.UNKNOWN_ERROR.getMessage())
@@ -174,8 +142,6 @@ public class FilUtil {
         byte[] cidHash = null;
         try {
             cidHash = TransactionHandler.transactionSerialize(transaction);
-//            String folderPath = HexUtil.encodeHexStr(cidHash);
-//            System.out.println("cidHash :" + folderPath);
         } catch (Exception e) {
             e.printStackTrace();
             throw new WalletException.Builder()
@@ -186,8 +152,8 @@ public class FilUtil {
 
 
         FilRaw filRaw = new FilRaw();
+        filRaw.setFromAddress(transaction.getFrom());
         filRaw.setData(Base64.encode(cidHash));
-        filRaw.setPrivateKey(privatekey);
         log.info("filRaw:{}", filRaw);
         RequestData requestData = CoolWalletFormatParam.formatParma(filRaw, Chain.FIL);
         String requestCoolWalletParam = JSONObject.toJSONString(requestData);
@@ -442,7 +408,7 @@ public class FilUtil {
         return filecoin;
     }
 
-    public static String transferFilRaw(String collectAddress, BigDecimal amount, String fromAddress, String privateKey) {
+    public static String transferFilRaw(String collectAddress, BigDecimal amount, String fromAddress) {
 
         BigInteger valueInAttoFIL = filToAttoFIL(amount);
 
@@ -463,7 +429,7 @@ public class FilUtil {
                 .params("")
                 .value(valueInAttoFIL.toString()).build();
         log.info("transferFilRaw transaction:{}", JSONObject.toJSONString(transaction));
-        return send(transaction, privateKey);
+        return send(transaction);
     }
 
 }

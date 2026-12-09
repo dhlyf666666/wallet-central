@@ -95,8 +95,8 @@ public class CollectServiceImpl extends ServiceImpl<CollectMapper, Collect> impl
         }
 
         Address dbAddress = addressService.getByAddress(lockedAccount.getAddress());
-        if (dbAddress == null || !StringUtils.hasText(dbAddress.getPrivateKey())) {
-            log.warn("归集跳过：未找到托管地址密钥记录 address={}", lockedAccount.getAddress());
+        if (dbAddress == null) {
+            log.warn("归集跳过：未找到受管充值地址元数据 address={}", lockedAccount.getAddress());
             return;
         }
 
@@ -128,8 +128,7 @@ public class CollectServiceImpl extends ServiceImpl<CollectMapper, Collect> impl
             tx.setChainType(chainService.getChain());
             accountService.transfer(tx);
 
-            String hash = chainService.transfer(collectAddress, collectAmount,
-                    lockedAccount.getAddress(), dbAddress.getPrivateKey());
+            String hash = chainService.transfer(collectAddress, collectAmount, lockedAccount.getAddress());
             log.info("主链币归集上链成功 accountId={}, amount={}, fee={}, hash={}",
                     lockedAccount.getId(), collectAmount, fee, hash);
 
@@ -157,7 +156,7 @@ public class CollectServiceImpl extends ServiceImpl<CollectMapper, Collect> impl
             accountService.transfer(tx);
 
             String hash = chainService.transferToken(coin.getAddress(), coin.getCoinDecimals(),
-                    collectAddress, balance, dbAddress.getAddress(), dbAddress.getPrivateKey());
+                    collectAddress, balance, dbAddress.getAddress());
             log.info("代币归集上链成功 accountId={}, amount={}, hash={}", lockedAccount.getId(), balance, hash);
 
             saveCollectAndMarkDeposits(coin, lockedAccount, tx, balance, hash);

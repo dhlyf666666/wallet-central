@@ -50,9 +50,6 @@ public class AptChainServiceImpl implements ChainService {
     @Value("${apt.hotWalletAddress}")
     private String hotWalletAddress;
 
-    @Value("${apt.hotWalletPrivateKey}")
-    private String hotWalletPrivateKey;
-
     @Value("${coolwallet.url}")
     private String coolWalletUrl;
 
@@ -78,11 +75,11 @@ public class AptChainServiceImpl implements ChainService {
 
     @Override
     public String transfer(String address, BigDecimal amount) {
-        return transfer(address, amount, hotWalletAddress, hotWalletPrivateKey);
+        return transfer(address, amount, hotWalletAddress);
     }
 
     @Override
-    public String transfer(String address, BigDecimal amount, String fromAddress, String fromPrivateKey) {
+    public String transfer(String address, BigDecimal amount, String fromAddress) {
         try {
             long octas = amount.multiply(OCTAS_PER_APT).longValue();
             JSONObject payload = new JSONObject();
@@ -90,7 +87,7 @@ public class AptChainServiceImpl implements ChainService {
             payload.put("function", "0x1::aptos_account::transfer");
             payload.put("type_arguments", Collections.emptyList());
             payload.put("arguments", List.of(address, String.valueOf(octas)));
-            return submitEntryTransaction(fromAddress, fromPrivateKey, payload);
+            return submitEntryTransaction(fromAddress, payload);
         } catch (Exception e) {
             log.error("[APT] 原生 APT 转账失败 to={}, amount={}", address, amount, e);
             throw new WalletException.Builder()
@@ -102,12 +99,12 @@ public class AptChainServiceImpl implements ChainService {
 
     @Override
     public String transferToken(String contract, Integer coinDecimals, String address, BigDecimal amount) {
-        return transferToken(contract, coinDecimals, address, amount, hotWalletAddress, hotWalletPrivateKey);
+        return transferToken(contract, coinDecimals, address, amount, hotWalletAddress);
     }
 
     @Override
     public String transferToken(String contract, Integer coinDecimals, String address, BigDecimal amount,
-                                String fromAddress, String fromPrivateKey) {
+                                String fromAddress) {
         try {
             int decimals = coinDecimals != null ? coinDecimals : 6;
             long rawUnits = amount.multiply(BigDecimal.TEN.pow(decimals)).longValue();
@@ -116,7 +113,7 @@ public class AptChainServiceImpl implements ChainService {
             payload.put("function", "0x1::aptos_account::transfer_coins");
             payload.put("type_arguments", List.of(contract));
             payload.put("arguments", List.of(address, String.valueOf(rawUnits)));
-            return submitEntryTransaction(fromAddress, fromPrivateKey, payload);
+            return submitEntryTransaction(fromAddress, payload);
         } catch (Exception e) {
             log.error("[APT] Move Coin 转账失败 coinType={}, to={}, amount={}", contract, address, amount, e);
             throw new WalletException.Builder()
@@ -190,7 +187,7 @@ public class AptChainServiceImpl implements ChainService {
         }
     }
 
-    private String submitEntryTransaction(String fromAddress, String fromPrivateKey, JSONObject payload) {
+    private String submitEntryTransaction(String fromAddress, JSONObject payload) {
         String acctBody = HttpUtil.createGet(cleanBaseUrl() + "/accounts/" + fromAddress).timeout(10000).execute().body();
         JSONObject acct = JSONObject.parseObject(acctBody);
         String seqNum = acct != null && acct.getString("sequence_number") != null
@@ -213,7 +210,7 @@ public class AptChainServiceImpl implements ChainService {
             throw new IllegalStateException("Aptos encode_submission error: " + encodedMsg);
         }
 
-        JSONObject sigJson = JSONObject.parseObject(coolSign(signingHex, fromPrivateKey));
+        JSONObject sigJson = JSONObject.parseObject(coolSign(signingHex, fromAddress));
         txReq.put("signature", sigJson);
 
         String submitRespStr = HttpUtil.createPost(cleanBaseUrl() + "/transactions")
@@ -227,10 +224,10 @@ public class AptChainServiceImpl implements ChainService {
         return submitResp.getString("hash");
     }
 
-    private String coolSign(String signingMessageHex, String privateKey) {
+    private String coolSign(String signingMessageHex, String fromAddress) {
         MultiChainSignRaws.AptRaw raw = MultiChainSignRaws.AptRaw.builder()
+                .fromAddress(fromAddress)
                 .signingMessageHex(signingMessageHex)
-                .privateKey(privateKey)
                 .build();
         RequestData<?> req = CoolWalletFormatParam.formatParma(raw, Chain.APT);
         String body = HttpUtil.createPost(coolWalletUrl + "/sign/apt")

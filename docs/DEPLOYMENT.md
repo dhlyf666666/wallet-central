@@ -1,38 +1,37 @@
-# 手把手部署手册（从零跑通到生产上线）
+# 部署与运维配置指南
 
-这份文档不讲虚词，用**最直白的步骤 + 可直接复制粘贴的命令**，带你从一台空服务器把 **Wallet Central** 全套系统稳稳跑起来。
-
----
-
-## 0. 部署前先搞懂：一共要启动哪几个程序？
-
-整套系统分为 3 个代码仓库，**你不需要把 18 条公链全部启动，你的业务用哪几条链，就只启动哪几个程序**：
-
-1. **冷钱包 `wallet-cold`（必装，只起 1 个，默认端口 `8099`）**
-   - 它是整套系统的“加密保险箱”。所有公链生成充值地址、给提现交易盖章签名都找它。
-   - **安全关键**：生产环境把它放在不对外网开放的内网机器上，只允许你的热钱包机器访问它的 `8099` 端口。
-2. **热钱包 `wallet-xxx`（按需启动，每条链 1 个独立程序）**
-   - 比如你目前只做 **以太坊 (`wallet-eth`，端口 `8091`)** 和 **波场 (`wallet-tron`，端口 `8093`)**，那就只启动这两个 jar 包即可！以后想开 Solana 再随时加启 `wallet-sol`。
-   - 热钱包机器上**没有任何私钥**，只负责盯区块链有没有人充钱、以及把冷钱包签好名的提现交易广播出去。
-3. **可视化运营后台（推荐安装，方便查账、配代币合约、重推通知）**
-   - 后端 **[`wallet-central-admin`](https://github.com/dhlyf666666/wallet-central-admin)**（端口 `8080`）+ 前端网页 **[`wallet-central-admin-vue`](https://github.com/dhlyf666666/wallet-central-admin-vue)**。
+本文档面向系统架构师、DevOps 与安全运维工程师，提供 **Wallet Central** 多链冷热钱包集群及可视化运营中台的标准化部署流程、密钥初始化步骤、多链节点配置清单及常见运维排障指南。
 
 ---
 
-## 1. 准备基础软件环境
+## 0. 部署拓扑与组件职责
 
-你需要准备以下 4 样常见基础软件：
-- **Java 环境**：`wallet-central` 需要 **JDK 21**（`wallet-central-admin` 用 JDK 17 或 JDK 8 均可）+ **Maven 3.8+**
-- **MySQL 8.0+**：存账本、充值记录、提现记录和公开地址（不存任何私钥）
-- **Redis 6.2+**：缓存充值地址和分布式锁，加快扫链速度
-- **Apache Kafka 3.x**：负责把“扫区块 -> 解析交易 -> 入账”排队处理，防止区块高峰期丢单
+系统由三大组件构成，采用**冷热分离 + 单链单进程隔离**架构。生产部署时**无需启动全部 18 条公链模块，仅需按实际业务开通的公链按需部署对应热钱包实例**：
 
-### 懒人命令：如果你机器上有 Docker，3 条命令一键拉起 MySQL + Redis + Kafka
+1. **冷钱包服务 `wallet-cold`（核心必选，单实例/主备内网隔离部署，默认端口 `8099`）**
+   - 统一负责 18 条公链的 HD 充值地址派生、Keystore V3 密钥库管理、离线交易签名以及三模式多签/门限策略执行。
+   - **网络安全基线**：部署于无公网出站路由的内网安全隔离区（Subnet B），防火墙仅放行已授权热钱包与管理中台的内网 IP 访问 `8099` 端口。
+2. **公链热钱包集群 `wallet-{chain}`（按需部署，每条公链独立进程）**
+   - 例如业务仅开通 Ethereum 与 TRON 时，仅需部署 `wallet-eth`（`8091`）与 `wallet-tron`（`8093`）。
+   - 热钱包节点**不存储任何私钥**，仅负责区块链区块扫描、充值入账清结算、自动 Gas 补给与归集调度、以及已签名原始交易的链上广播。
+3. **可视化运营与审计中台（推荐部署）**
+   - 管理中台后端 **[`wallet-central-admin`](https://github.com/dhlyf666666/wallet-central-admin)**（默认端口 `8080`）与前端控制台 **[`wallet-central-admin-vue`](https://github.com/dhlyf666666/wallet-central-admin-vue)**，接入企业内网 VPN 或堡垒机访问。
 
-如果你还没有现成的中间件，直接复制执行：
+---
+
+## 1. 基础环境与中间件准备
+
+- **运行时与构建工具**：`wallet-central` 需 **JDK 21 LTS**（`wallet-central-admin` 支持 JDK 17 / JDK 8）及 **Maven 3.8+**
+- **MySQL 8.0+**：持久化核心账务表、充提归集流水与公开地址元数据（100% 零私钥）
+- **Redis 6.2+**：提供托管地址池高速匹配缓存与 Redisson 分布式锁
+- **Apache Kafka 3.x**：承载 `block_number → tx → deposit` 三级异步削峰流水线
+
+### 快速拉起基础中间件（Docker 参考命令）
+
+若目标环境尚未部署现成中间件集群，可通过容器快速初始化单机环境：
 
 ```bash
-# 1. 启动 MySQL 8.0（root 密码设为 ChangeMe_DbPass_2026）
+# 1. 启动 MySQL 8.0
 docker run -d --name wallet-mysql -p 3306:3306 \
   -e MYSQL_ROOT_PASSWORD=ChangeMe_DbPass_2026 \
   -e MYSQL_DATABASE=manage \
@@ -41,7 +40,7 @@ docker run -d --name wallet-mysql -p 3306:3306 \
 # 2. 启动 Redis 7
 docker run -d --name wallet-redis -p 6379:6379 redis:7-alpine
 
-# 3. 启动单节点 Kafka（无需安装 ZooKeeper）
+# 3. 启动 KRaft 模式 Kafka（免 ZooKeeper）
 docker run -d --name wallet-kafka -p 9092:9092 \
   -e KAFKA_NODE_ID=1 \
   -e KAFKA_PROCESS_ROLES=broker,controller \
@@ -56,29 +55,27 @@ docker run -d --name wallet-kafka -p 9092:9092 \
 
 ---
 
-## 2. 第 1 步：导入数据库表结构
+## 2. 数据库 Schema 初始化
 
-把代码拉下来后，按下面顺序把 SQL 导入到同一个 `manage` 数据库里：
+核心引擎与管理中台共享 `manage` 数据库，请按以下顺序导入初始化脚本：
 
 ```bash
-# 创建 manage 数据库（如果还没建）
 mysql -h 127.0.0.1 -u root -p -e "CREATE DATABASE IF NOT EXISTS manage DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;"
 
-# 1.（如果装管理后台）先导后台权限表与 18 条链菜单字典
+# 1. 导入管理中台 RBAC 权限表、定时任务表及 18 链数据字典（来自 wallet-central-admin）
 mysql -h 127.0.0.1 -u root -p manage < wallet-central-admin/sql/ry_20240629.sql
 mysql -h 127.0.0.1 -u root -p manage < wallet-central-admin/sql/quartz.sql
 mysql -h 127.0.0.1 -u root -p manage < wallet-central-admin/sql/wallet_menu_dict.sql
 
-# 2.（必导）导入钱包 9 张核心账务表和 18 条主链默认币种
+# 2. 导入钱包核心清结算账务表与 18 条主链基础币种数据（来自 wallet-central）
 mysql -h 127.0.0.1 -u root -p manage < wallet-central/manage_init.sql
 ```
 
 ---
 
-## 3. 第 2 步：一键生成所有安全通信密钥
+## 3. 生成双向非对称通信密钥与安全凭证
 
-冷钱包和热钱包之间每次请求签名都会做**双向 RSA-2048 加密认证**，防止内网有人伪造提现请求。
-**不用自己手动敲复杂的 `openssl` 再去拼接字符串**——直接复制下面这段脚本在终端运行，它会自动帮你生成好全套随机密钥并保存到 `~/.wallet-central/wallet-secrets.env`（仅当前用户可读 `0600`）：
+热钱包与冷钱包之间的离线签名请求采用**双层 RSA-2048 信封加密 + 时间窗一次性 Nonce 防重放认证**。可执行以下标准化脚本一次性生成全套通信密钥对与管理凭证（文件权限自动锁定为 `0600`）：
 
 ```bash
 mkdir -p ~/.wallet-central && chmod 700 ~/.wallet-central
@@ -90,130 +87,125 @@ openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$TMP_KEY_DIR/
 openssl rsa -in "$TMP_KEY_DIR/cold_priv.pem" -pubout -out "$TMP_KEY_DIR/cold_pub.pem" 2>/dev/null
 
 cat > ~/.wallet-central/wallet-secrets.env <<EOF
-# 数据库密码（改成你自己的 MySQL 密码）
+# 数据库访问口令
 export WALLET_DB_PASSWORD="ChangeMe_DbPass_2026"
 
-# 冷热钱包双向 RSA-2048 通信密钥（生产分机部署时：热钱包只需 HOT_PRIVATE + COOL_PUBLIC，冷钱包只需 COOL_PRIVATE + HOT_PUBLIC）
+# 冷热钱包双向 RSA-2048 传输密钥（跨主机部署时：热钱包仅分发 HOT_PRIVATE + COOL_PUBLIC，冷钱包仅分发 COOL_PRIVATE + HOT_PUBLIC）
 export WALLET_HOT_RSA_PRIVATE_KEY="$(grep -v '^-----' "$TMP_KEY_DIR/hot_priv.pem" | tr -d '\n')"
 export WALLET_HOT_RSA_PUBLIC_KEY="$(grep -v '^-----' "$TMP_KEY_DIR/hot_pub.pem" | tr -d '\n')"
 export WALLET_COOL_RSA_PRIVATE_KEY="$(grep -v '^-----' "$TMP_KEY_DIR/cold_priv.pem" | tr -d '\n')"
 export WALLET_COOL_RSA_PUBLIC_KEY="$(grep -v '^-----' "$TMP_KEY_DIR/cold_pub.pem" | tr -d '\n')"
 export WALLET_TRANSPORT_SIGN_KEY="$(openssl rand -hex 24)"
 
-# 冷钱包管理接口口令（用来调初始化/开锁/锁死/切多签接口）
+# 冷钱包高危管理接口鉴权令牌 (X-Cold-Admin-Token)
 export COLD_ADMIN_TOKEN="$(openssl rand -hex 24)"
 
-# 和你的业务系统对接 Webhook 的签名密钥
+# 上下游业务 Webhook HMAC-SHA256 签名共享密钥
 export WALLET_HOOK_SECRET="$(openssl rand -hex 24)"
 
-# 管理后台登录 JWT 令牌密钥
+# 管理中台 JWT 令牌签名密钥
 export WALLET_ADMIN_JWT_SECRET="$(openssl rand -hex 32)"
 EOF
 
 chmod 600 ~/.wallet-central/wallet-secrets.env
 rm -rf "$TMP_KEY_DIR"
-echo "密钥文件已生成至 ~/.wallet-central/wallet-secrets.env"
+echo "安全凭证已生成至 ~/.wallet-central/wallet-secrets.env"
 ```
 
 ---
 
-## 4. 第 3 步：编译项目并启动冷钱包（初始化保险箱）
+## 4. 编译与冷钱包服务部署
 
-### 4.1 编译打包 `wallet-central`
+### 4.1 全量编译打包
 
 ```bash
 cd wallet-central
 mvn clean install -DskipTests
 ```
 
-### 4.2 启动冷钱包 `wallet-cold`
+### 4.2 启动冷钱包服务 `wallet-cold`
 
-> **重要提醒**：正式上生产环境管真钱时，一定要加上 `export COLD_SANDBOX_ENABLED=false` 关掉本地测试模拟桩！如果是自己在电脑上无节点联调测试，保持默认 `true` 即可。
+> **生产安全要求**：生产环境必须设置 `export COLD_SANDBOX_ENABLED=false` 以彻底关闭本地沙箱模拟接口（`/mock-evm-rpc` 与 `/mock-finance`），且不建议将主口令写入环境变量文件。
 
 ```bash
 source ~/.wallet-central/wallet-secrets.env
-export COLD_SANDBOX_ENABLED=false   # 本地沙箱测试时可设为 true
+export COLD_SANDBOX_ENABLED=false
 
 nohup java -jar wallet-cold/target/cold-wallet.jar > cold.log 2>&1 &
 ```
 
-### 4.3 初始化冷钱包保险箱，并查看你的 18 条链热钱包地址
+### 4.3 初始化 Keystore V3 密钥库并导出各链热钱包公开地址
 
-冷钱包刚启动时保险箱是空的，执行一次初始化（把下面密码换成你自己牢记的高强度主密码，**千万妥善保存**！）：
+首次部署时调用 `/cold/vault/init` 完成主种子初始化与加密落盘，并获取全部 18 条公链的热钱包公开出金地址：
 
 ```bash
 source ~/.wallet-central/wallet-secrets.env
 
-# 1. 初始化保险箱（也可额外传 "mnemonic": "你的12个助记词..."）
+# 1. 初始化 Keystore V3 密钥库（支持可选传入 "mnemonic" 导入离线备份的 BIP-39 助记词）
 curl -X POST http://127.0.0.1:8099/cold/vault/init \
   -H "Content-Type: application/json" \
   -H "X-Cold-Admin-Token: ${COLD_ADMIN_TOKEN}" \
-  -d '{"passphrase": "请替换成你自己牢记的16位以上主密码!"}'
+  -d '{"passphrase": "REPLACE_WITH_HIGH_ENTROPY_MASTER_PASSPHRASE"}'
 
-# 2. 查看系统为你生成的 18 条公链热钱包地址（复制保存，下一步启动热钱包要用！）
+# 2. 查询各公链热钱包公开出金地址（用于配置热钱包环境变量及注入链上备付金）
 curl -s http://127.0.0.1:8099/cold/address/hot-wallets | jq .
 ```
 
-> **以后冷钱包服务器如果重启了怎么办？**
-> 重启后保险箱文件还在，不用再 `init`，只要调一次 `/cold/vault/unlock` 把密码输进去解锁即可（如果你用了 **Shamir 多人分片保管密码**，则由多位合伙人调 `/cold/vault/shamir/unlock-share` 联合解锁，详见 **[docs/API.md](./API.md)**）。
+> **重启后解锁机制**：冷钱包进程重启后自动处于 `SEALED` 密封锁定态，运维人员需调用一次 `POST /cold/vault/unlock`（或通过 Shamir 门限分片接口 `POST /cold/vault/shamir/unlock-share` 多人协同解锁）将其解封至内存方可恢复签名服务。
 
 ---
 
-## 5. 第 4 步：按需启动你要开的公链热钱包
+## 5. 公链热钱包节点按需部署
 
-热钱包完全不碰私钥，启动任意一条链的热钱包只需要告诉它 4 个核心信息：
-1. **区块链节点 RPC 地址**（比如 Infura / Alchemy / QuickNode / TronGrid 或你自己搭的节点）
-2. **冷钱包内网地址**（`http://冷钱包内网IP:8099`）
-3. **这条链的热钱包公开地址**（上一步 `hot-wallets` 查出来的地址，往里面转一点币用来给用户提现和垫付归集手续费）
-4. **你的总归集收款地址**（`wallet.collectAddress`，推荐填你的冷钱包归集收款地址，用户充值地址里的钱会自动汇总到这里）
+启动任意公链热钱包实例仅需指定 4 类核心参数：
+1. **区块链 RPC 节点地址**（自建全节点或企业级节点服务如 Alchemy / QuickNode / TronGrid）；
+2. **冷钱包内网地址**（`cool.wallet.url`）；
+3. **当前公链的热钱包公开出金地址**（`*_HOT_WALLET_ADDRESS`）；
+4. **冷钱包资金归集目标地址**（`wallet.collectAddress`，用于接收各充值分户自动归集的沉淀资金）。
 
-### 示例：启动以太坊热钱包 `wallet-eth`（接真实主网节点）
+### 部署示例：启动 Ethereum 热钱包（`wallet-eth`）
 
 ```bash
 source ~/.wallet-central/wallet-secrets.env
-
-# 填入上一步查出来的 ETH 热钱包地址
-export ETH_HOT_WALLET_ADDRESS="0x你的ETH热钱包公开地址"
+export ETH_HOT_WALLET_ADDRESS="0xYourDerivedEthHotWalletPublicAddress"
 
 nohup java -jar wallet-eth/target/eth-wallet.jar \
-  --eth.rpcAddress="https://eth-mainnet.g.alchemy.com/v2/你的API_KEY" \
+  --eth.rpcAddress="https://eth-mainnet.g.alchemy.com/v2/YOUR_API_KEY" \
   --cool.wallet.url="http://127.0.0.1:8099" \
-  --wallet.collectAddress="0x你的冷钱包归集收款地址" \
+  --wallet.collectAddress="0xYourColdWalletCollectionAddress" \
   --wallet.confirm-blocks=12 \
-  --wallet.hook.base-url="http://你的业务系统地址:9000" \
+  --wallet.hook.base-url="http://internal-biz-gateway:9000" \
   > eth.log 2>&1 &
 ```
 
-### 全部 18 条公链模块启动参数速查表
+### 18 条公链热钱包模块配置核对表
 
-你需要开哪条链，就运行对应模块 `target/` 下的 jar 包，并配置表中对应的 RPC 与热钱包公开地址：
-
-| 公链 | 模块目录 | 默认端口 | 节点地址配置项 & 热钱包公开地址环境变量 | 生产建议确认块数 |
+| 公链 | 部署模块 | 默认端口 | 核心 RPC 与公开热钱包地址配置项 | 生产建议确认块数 |
 | --- | --- | :---: | --- | :---: |
 | **Ethereum** | `wallet-eth` | `8091` | `eth.rpcAddress` · `ETH_HOT_WALLET_ADDRESS` (`cold.eth.chain-id=1`) | `12` ~ `32` |
 | **BNB Chain** | `wallet-bsc` | `8092` | `eth.rpcAddress` · `BNB_HOT_WALLET_ADDRESS` (`cold.bsc.chain-id=56`) | `15` |
-| **TRON 波场** | `wallet-tron` | `8093` | `tronnode.grpc.endpoint` · `tron.trongrid.url` · `TRX_HOT_WALLET_ADDRESS` | `19` |
+| **TRON** | `wallet-tron` | `8093` | `tronnode.grpc.endpoint` · `tron.trongrid.url` · `TRX_HOT_WALLET_ADDRESS` | `19` |
 | **Bitcoin** | `wallet-btc` | `8094` | `btc.rcp.address` · `BTC_HOT_WALLET_ADDRESS` | `3` ~ `6` |
-| **Solana** | `wallet-sol` | `8106` | `sol.rpcAddress` · `SOL_HOT_WALLET_ADDRESS` | `32` |
+| **Solana** | `wallet-sol` | `8106` | `sol.rpcAddress` · `SOL_HOT_WALLET_ADDRESS` | `32` (`confirmed`) |
 | **Sui** | `wallet-sui` | `8107` | `sui.rpcAddress` · `SUI_HOT_WALLET_ADDRESS` | `5` |
 | **Aptos** | `wallet-apt` | `8108` | `apt.rpcAddress` · `APT_HOT_WALLET_ADDRESS` | `5` |
 | **TON** | `wallet-ton` | `8109` | `ton.rpcAddress` · `ton.apiKey` · `TON_HOT_WALLET_ADDRESS` | `3` |
-| **XRP** | `wallet-xrp` | `8110` | `xrp.rpcAddress` · `XRP_HOT_WALLET_ADDRESS` | `2` |
-| **Polygon** | `wallet-polygon` | `8101` | `evm.wallet.rpc-address` · `POLYGON_HOT_WALLET_ADDRESS` | `64` |
+| **XRP Ledger** | `wallet-xrp` | `8110` | `xrp.rpcAddress` · `XRP_HOT_WALLET_ADDRESS` | `2` (`validated`) |
+| **Polygon** | `wallet-polygon` | `8101` | `evm.wallet.rpc-address` · `POLYGON_HOT_WALLET_ADDRESS` | `64` ~ `128` |
 | **Arbitrum** | `wallet-arb` | `8102` | `evm.wallet.rpc-address` · `ARB_HOT_WALLET_ADDRESS` | `15` |
 | **Optimism** | `wallet-op` | `8103` | `evm.wallet.rpc-address` · `OP_HOT_WALLET_ADDRESS` | `15` |
 | **Base** | `wallet-base` | `8104` | `evm.wallet.rpc-address` · `BASE_HOT_WALLET_ADDRESS` | `15` |
 | **Avalanche** | `wallet-avax` | `8105` | `evm.wallet.rpc-address` · `AVAX_HOT_WALLET_ADDRESS` | `12` |
-| **Litecoin** | `wallet-ltc` | `8111` | `ltc.rpcAddress` · `ltc.rpcUser` · `ltc.rpcPassword` · `LTC_HOT_WALLET_ADDRESS` | `6` |
-| **Dogecoin** | `wallet-doge` | `8112` | `doge.rpcAddress` · `doge.rpcUser` · `doge.rpcPassword` · `DOGE_HOT_WALLET_ADDRESS` | `20` |
+| **Litecoin** | `wallet-ltc` | `8111` | `ltc.rpcAddress` · `ltc.rpcUser` · `ltc.rpcPassword` · `LTC_HOT_WALLET_ADDRESS` | `6` ~ `12` |
+| **Dogecoin** | `wallet-doge` | `8112` | `doge.rpcAddress` · `doge.rpcUser` · `doge.rpcPassword` · `DOGE_HOT_WALLET_ADDRESS` | `20` ~ `40` |
 | **Filecoin** | `wallet-fil` | `8095` | `fil.rpcAddress` · `FIL_HOT_WALLET_ADDRESS` | `30` |
 | **Aleo** | `wallet-aleo` | `8096` | `aleo.rpcHttpUrl` · `ALEO_HOT_WALLET_ADDRESS` | `10` |
 
 ---
 
-## 6. 第 5 步：启动可视化运营管理后台（后端 + 前端网页）
+## 6. 管理中台后端与前端控制台部署
 
-### 6.1 启动后台后端 `wallet-central-admin`（默认 `8080` 端口）
+### 6.1 启动管理中台后端 `wallet-central-admin`（默认 `8080` 端口）
 
 ```bash
 cd wallet-central-admin
@@ -228,25 +220,22 @@ nohup java -jar ruoyi-admin/target/ruoyi-admin.jar \
   > admin.log 2>&1 &
 ```
 
-### 6.2 构建前端网页 `wallet-central-admin-vue` 并用 Nginx 发布
+### 6.2 构建前端静态资源并配置 Nginx 反向代理
 
 ```bash
 cd wallet-central-admin-vue
 npm install --legacy-peer-deps
-
-# 本地开发预览可以直接运行：port=1024 npm run dev
-# 生产环境打包成静态网页目录 dist/：
 npm run build:prod
 ```
 
-Nginx 配置直接抄下面这段（把 `/var/www/wallet-console/dist` 换成你实际的 `dist` 路径）：
+Nginx 生产站点参考配置：
 
 ```nginx
 server {
     listen       80;
-    server_name  你的后台内网域名或IP;
+    server_name  wallet-console.internal.example.com;
 
-    root   /var/www/wallet-console/dist;
+    root   /var/www/wallet-central-admin-vue/dist;
     index  index.html;
 
     location / {
@@ -261,31 +250,31 @@ server {
     }
 }
 ```
-> 首次登录默认账号密码为 `admin` / `admin123` —— **登录进去第一件事请立刻在右上角个人中心修改密码！**
+> 初始管理员账户为 `admin` / `admin123`，首次登录后请立即修改默认口令并按需划分财务、风控与运维 RBAC 角色。
 
 ---
 
-## 7. 第 6 步：如果你要开启“多签”，怎么配？（3 种方式任选）
+## 7. 多签与门限托管策略配置参考
 
-在冷钱包 `wallet-cold` 的启动参数或 `application.properties` 中加上几行配置即可，**甚至可以对不同公链同时用不同的多签方式**：
+在 `wallet-cold` 的 `application.properties` 或启动参数中可按需启用单一模式或跨链异构组合策略：
 
-### 场景 A：不想多花链上 Gas，希望所有提现必须 3 个风控官里至少 2 人签字才放行
+### 方案一：离线风控策略仲裁多签（全 18 链通用，零额外链上 Gas）
 ```properties
 cold.multisig.mode=POLICY_QUORUM
 cold.multisig.threshold=2
 cold.multisig.total-signers=3
 ```
 
-### 场景 B：希望波场（TRX）和比特币（BTC）走链上公开透明的原生多签账户
+### 方案二：链上原生协议 / 智能合约多签（波场权限多签、比特币 BIP-67 P2SH、以太坊 Safe 等）
 ```properties
 cold.multisig.threshold=2
 cold.multisig.total-signers=3
 cold.multisig.chain-modes.TRX=ONCHAIN_MULTISIG
 cold.multisig.chain-modes.BTC=ONCHAIN_MULTISIG
+cold.multisig.chain-modes.ETH=ONCHAIN_MULTISIG
 ```
-*(配好后调 `GET /cold/multisig/onchain/account?chainType=BTC` 就能拿到 `3...` 开头的比特币多签收款地址；调 `chainType=TRX` 就能拿到波场权限更新配置 JSON。)*
 
-### 场景 C：希望全链采用机构级 MPC 门限签名（分片各自独立加密，内存永不拼出完整私钥，且零额外 Gas）
+### 方案三：`(t, n)` MPC 门限密码学签名（无完整私钥重构，零额外链上 Gas）
 ```properties
 cold.multisig.mode=TSS_MPC
 cold.multisig.threshold=2
@@ -294,13 +283,13 @@ cold.multisig.total-signers=3
 
 ---
 
-## 8. 常见问题排错（FAQ）
+## 8. 常见运维排障指南（FAQ）
 
-1. **问：我想自己先在本地电脑体验一遍充值、回调、提现，没有区块链节点能跑吗？**
-   - **答：完全可以！** 确保本地有 MySQL、Redis、Kafka 后，直接在 `wallet-central` 根目录运行 `./start-closed-loop.sh` 再运行 `./verify-closed-loop.sh`，系统内置了本地模拟链和模拟上游财务桩，5 分钟就能看到充币和提币全流程自动跑通。
-2. **问：冷钱包重启后，热钱包提现报 `Cold wallet vault is SEALED / LOCKED` 怎么办？**
-   - **答**：这是正常的安全保护！因为生产环境主密码不存硬盘，冷钱包重启后默认锁着保险箱。调一次 `POST /cold/vault/unlock`（或多人 Shamir 分片开锁）即可恢复。
-3. **问：用户在链上转了 USDT（ERC-20 或 TRC-20），为什么没入账？**
-   - **答**：去管理后台 **【币种配置】** 页面看一眼：你有没有把这条链的 USDT 合约地址（比如波场 `TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t`，类型选 `token`，精度填 `6`）加进去？只有加进币种表的代币合约，扫链程序才会认并入账。
-4. **问：用户充值地址里只有 100 USDT，没有一分钱 ETH 或 TRX，系统怎么把它归集走？**
-   - **答**：全自动处理！只要你在热钱包地址里放了少量 `ETH` / `TRX` 备付金，归集程序发现该充值地址有 `100 USDT` 但缺路费时，会自动先从热钱包打一笔精准的 Gas 过去（记录在【手续费转账】表里），下个周期 Gas 到账后立刻把 `100 USDT` 归集到你的冷钱包归集地址。
+1. **如何在无外部区块链节点的本地开发环境中验证完整充提闭环？**
+   - 本地就绪 MySQL、Redis 与 Kafka 后，在 `wallet-central` 根目录依次执行 `./start-closed-loop.sh` 与 `./verify-closed-loop.sh`。系统将自动启用冷钱包内置的本地模拟 EVM JSON-RPC 节点与上游 Webhook 验签沙箱完成全链路自动化回归验证。
+2. **冷钱包重启后，热钱包请求签名返回 `Cold wallet vault is SEALED / LOCKED`？**
+   - 属预期安全机制。生产模式下冷钱包不持久化明文口令，重启后默认进入 `SEALED` 密封态。请调用 `POST /cold/vault/unlock` 或通过 Shamir 多保管人分片接口完成内存解锁。
+3. **链上合约代币（如 USDT-ERC20 / USDT-TRC20）转入后未触发入账？**
+   - 请在运营控制台 **【币种配置】** 模块确认已登记该代币合约地址（`type = token`，合约地址大小写/格式准确，且 `coin_decimals` 精度与链上合约一致，例如波场 USDT 为 `6`）。
+4. **代币充值分户缺乏原生主链币（ETH / TRX）时如何完成资金归集？**
+   - 请确保对应公链的**热钱包出金地址**持有充足的原生主链币备付金。归集调度器检测到代币余额达标但原生 Gas 不足时，会自动由热钱包发起精准 Gas 补给交易（记录于 `fee_transfer` 表），待下一调度周期手续费确认后自动执行代币全额归集。

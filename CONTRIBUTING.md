@@ -19,7 +19,7 @@ Each blockchain runs as an isolated Spring Boot worker module depending on `wall
    - `ChainService` — block height query, native/token balance query, gas estimation, and raw transaction broadcasting.
    - `RedisKey` & `Topic` — chain-namespaced Redis keys and Kafka topic names (`<chain>_block_number`, `<chain>_tx`, `<chain>_deposit`).
    - `ChainTopicConsumerService` — block parsing (`Topic_BLOCK_NUMBER`) and transaction receipt filtering (`Topic_TX`).
-4. Add the corresponding offline signing handler `/sign/<chain>` and keypair generator in `wallet-cold`.
+4. Add the corresponding `SLIP-0044` HD derivation mapping in `HdWalletDeriver` and offline signing / multi-sig handler `/sign/<chain>` in `wallet-cold` (never persist or transmit private keys outside `wallet-cold`).
 
 ## Code & Testing Standards
 

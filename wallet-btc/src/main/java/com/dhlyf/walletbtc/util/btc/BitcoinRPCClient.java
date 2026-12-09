@@ -1561,13 +1561,16 @@ public class BitcoinRPCClient implements Bitcoin {
 
         CommonResult commonResult = JSONObject.parseObject(coolWalletResult, CommonResult.class);
         log.info("coolWalletResult:{}",coolWalletResult);
-        if(commonResult.getCode() == 0) {
+        if(commonResult != null && commonResult.getCode() == 0) {
             String signReulst = (String) commonResult.getData();
             return signReulst;
         }else{
+            String errMsg = (commonResult != null && commonResult.getMessage() != null)
+                    ? commonResult.getMessage() : coolWalletResult;
             throw new WalletException.Builder()
-                    .code(WalletResult.UNKNOWN_ERROR.getCode())
-                    .msg(WalletResult.UNKNOWN_ERROR.getMessage())
+                    .code(commonResult != null && commonResult.getCode() != null
+                            ? commonResult.getCode() : WalletResult.UNKNOWN_ERROR.getCode())
+                    .msg(errMsg)
                     .build();
         }
 

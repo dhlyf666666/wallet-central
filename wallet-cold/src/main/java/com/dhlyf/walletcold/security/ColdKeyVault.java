@@ -347,6 +347,43 @@ public class ColdKeyVault {
         }
     }
 
+    /**
+     * 为链上原生多签（ONCHAIN_MULTISIG）在冷库内存中瞬态派生 N 个独立共签人（Cosigner）子私钥，执行回调后在 finally 中全部清零。
+     * 派生路径：account = 2（多签专用隔离账户空间），m/44'/{coinType}'/2'/0/{cosignerIdx} 或 m/44'/{coinType}'/2'/{cosignerIdx}'
+     */
+    public <R> R withCosignerKeys(Chain chain, int totalCosignersN,
+                                  Function<java.util.List<byte[]>, R> callback) {
+        if (totalCosignersN < 1 || totalCosignersN > 16) {
+            throw new IllegalArgumentException("Invalid cosigner count: " + totalCosignersN);
+        }
+        java.util.List<byte[]> keys = new java.util.ArrayList<>(totalCosignersN);
+        try {
+            synchronized (vaultMonitor) {
+                requireUnlockedLocked();
+                for (int i = 0; i < totalCosignersN; i++) {
+                    String path = HdWalletDeriver.buildHdPath(chain, 2, i);
+                    keys.add(HdWalletDeriver.derivePrivateKeyBytes(activeMasterSeed, chain, path));
+                }
+            }
+            return callback.apply(keys);
+        } finally {
+            for (byte[] k : keys) {
+                Arrays.fill(k, (byte) 0);
+            }
+        }
+    }
+
+    /**
+     * 获取当前解锁态口令派生出的独立 MPC 分片加密密钥（32 字节），用于加密各独立 TSS_MPC 分片文件，不暴露主种子。
+     */
+    public byte[] deriveMpcShardWrappingKey(int shardIndex) {
+        synchronized (vaultMonitor) {
+            requireUnlockedLocked();
+            byte[] salt = ("wallet-central-mpc-shard-kek-" + shardIndex).getBytes(StandardCharsets.UTF_8);
+            return derivePbkdf2Key(activePassphraseForReseal, salt, 20_000, KEK_BITS);
+        }
+    }
+
     private String findCrossEvmHdPathLocked(Chain targetChain, String fromAddress) {
         if (!isEvmChain(targetChain)) {
             return null;

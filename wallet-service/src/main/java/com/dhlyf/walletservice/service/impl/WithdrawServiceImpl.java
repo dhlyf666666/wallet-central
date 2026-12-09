@@ -198,7 +198,22 @@ public class WithdrawServiceImpl extends ServiceImpl<WithdrawMapper, Withdraw> i
                         log.info("提现ID：{} 广播上链并独立持久化完成 txid={}", withdraw.getId(), txid);
                     }
                 } catch (Exception e) {
-                    log.error("提现ID：{} 上链执行异常（状态保留 PENDING 待人工核验防双花）", withdraw.getId(), e);
+                    String errMsg = e.getMessage() != null ? e.getMessage()
+                            : (e.getCause() != null ? e.getCause().getMessage() : "");
+                    if (errMsg != null && errMsg.contains("MULTISIG_PENDING_QUORUM:")) {
+                        requiresNew.executeWithoutResult(status -> {
+                            LambdaUpdateWrapper<Withdraw> release = new LambdaUpdateWrapper<>();
+                            release.eq(Withdraw::getId, withdraw.getId())
+                                    .eq(Withdraw::getStatus, WithdrawStatus.PENDING.getValue())
+                                    .and(w -> w.isNull(Withdraw::getHash).or().eq(Withdraw::getHash, ""))
+                                    .set(Withdraw::getStatus, WithdrawStatus.SAVED.getValue());
+                            update(release);
+                        });
+                        log.info("提现ID：{} 等待冷库 M-of-N 多签审批放行（未广播上链，已保持 SAVED 队列等待仲裁完成）: {}",
+                                withdraw.getId(), errMsg);
+                    } else {
+                        log.error("提现ID：{} 上链执行异常（状态保留 PENDING 待人工核验防双花）", withdraw.getId(), e);
+                    }
                 } finally {
                     MDC.remove("uuid");
                 }

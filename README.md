@@ -58,11 +58,11 @@ Teams building crypto exchanges, Web3 payment gateways, or institutional treasur
 <table>
   <tr>
     <td width="50%" valign="top">
-      <h3>🔐 Zero-Private-Key DB &amp; Keystore V3 HD Enclave</h3>
+      <h3>🔐 Keystore V3 Enclave &amp; 3-Mode Multi-Sig / MPC Custody</h3>
       <ul>
-        <li><b>Encrypted Keystore V3 + HD Vault</b>: <code>wallet-cold</code> seals a 512-bit Master Seed inside a POSIX <code>0600</code> Keystore V3 (<code>PBKDF2-HMAC-SHA512</code> 210,000 iter + <code>AES-256-GCM</code>) and deterministically derives all 18 chains via <code>BIP-32/BIP-44</code> &amp; <code>SLIP-0010</code>.</li>
-        <li><b>Zero Keys in MySQL / Hot Hosts / Network</b>: MySQL <code>address</code> and all 18 hot workers store <b>only public addresses &amp; HD paths</b> — zero private keys (neither plaintext nor ciphertext) ever touch DB or cross the network.</li>
-        <li><b>Anti-Replay Dual RSA-2048 Envelope</b>: Signing requests send only unsigned payloads + <code>fromAddress</code>, guarded by dual RSA-2048, BCrypt digest, and one-time nonce replay protection.</li>
+        <li><b>Zero Keys in MySQL / Hot Hosts / Network</b>: MySQL <code>address</code> and all 18 hot workers store <b>only public addresses &amp; HD paths</b> — zero private keys ever touch DB or cross the network.</li>
+        <li><b>Encrypted Keystore V3 + GF(2<sup>8</sup>) Shamir Split</b>: <code>PBKDF2-HMAC-SHA512</code> (210k iter) + <code>AES-256-GCM</code> vault with <code>M-of-N</code> Shamir quorum unlock.</li>
+        <li><b>3 Configurable Multi-Sig Modes (Global or Per-Chain)</b>: Switch freely via <code>cold.multisig.mode</code> &amp; <code>cold.multisig.chain-modes.*</code> between <b><code>POLICY_QUORUM</code></b> (18-chain M-of-N Ed25519 co-signing), <b><code>ONCHAIN_MULTISIG</code></b> (Safe EIP-712 / TRON Permission / BIP-67 P2SH / Sui <code>0x03</code> / Aptos <code>0x01</code> / XRPL <code>SMT</code>), and <b><code>TSS_MPC</code></b> (<code>(t,n)</code> Threshold <code>secp256k1</code> ECDSA &amp; <code>Ed25519</code> FROST without key reconstruction).</li>
       </ul>
     </td>
     <td width="50%" valign="top">
@@ -291,16 +291,42 @@ public class CustomExchangeDepositHook implements DepositArrivalHook {
 
 ---
 
+## Configurable 3-Mode Multi-Signature & Threshold Custody
+
+Select your custody model globally (`cold.multisig.mode`) or mix modes per blockchain (`cold.multisig.chain-modes.<CHAIN>`) in `wallet-cold` — zero code changes required:
+
+| Mode | Cryptographic Mechanism | Extra On-Chain Gas | Best For |
+| --- | --- | :---: | --- |
+| **`SINGLE`** *(default)* | 1-of-1 Keystore V3 (`PBKDF2-HMAC-SHA512` + `AES-256-GCM`) + `BIP-32/SLIP-0010` HD signing | Zero | Automated hot payouts |
+| **`POLICY_QUORUM`** | GF($2^8$) Shamir `M-of-N` vault unlock + 18-chain `M-of-N` offline approver `Ed25519` co-signing gate | Zero | Unified 18-chain risk-officer approval |
+| **`ONCHAIN_MULTISIG`** | EVM Safe EIP-712 `execTransaction`, TRON account permission multi-sig, BTC/LTC/DOGE BIP-67 P2SH `OP_CHECKMULTISIG`, Sui `0x03` MultiSig, Aptos `0x01` MultiEd25519, XRPL `SMT` | Chain-dependent | On-chain auditable treasury accounts |
+| **`TSS_MPC`** | $(t, n)$ Threshold `secp256k1` ECDSA & Threshold `Ed25519` FROST over independent `AES-256-GCM` scalar shards (`mpc-shard-{i}.v3.json`, **never reconstructs private key**) | Zero | Institutional MPC custody across all 18 chains |
+
+```properties
+# Global default mode + M-of-N threshold
+cold.multisig.mode=POLICY_QUORUM
+cold.multisig.threshold=2
+cold.multisig.total-signers=3
+
+# Optional per-chain heterogeneous overrides on the same cold enclave
+cold.multisig.chain-modes.ETH=TSS_MPC
+cold.multisig.chain-modes.SOL=TSS_MPC
+cold.multisig.chain-modes.TRX=ONCHAIN_MULTISIG
+cold.multisig.chain-modes.BTC=ONCHAIN_MULTISIG
+```
+
+---
+
 ## Roadmap
 
-- [x] Air-gap ready dual RSA-2048 envelope + in-memory `AES-256` master key vault
+- [x] Air-gap ready dual RSA-2048 envelope + Keystore V3 (`PBKDF2-HMAC-SHA512` + `AES-256-GCM`) zero-key DB architecture
 - [x] Pluggable `HMAC-SHA256` signed HTTP Webhooks & Java SPI hooks
 - [x] Full 18-mainnet key derivation, offline signing, block scanning, withdrawal FSM & auto-sweeping
 - [x] Full-stack RBAC visual operations & financial auditing console (9 core modules)
+- [x] Pluggable 3-Mode Multi-Signature & Threshold Custody (`POLICY_QUORUM` + Shamir, `ONCHAIN_MULTISIG`, and `(t,n)` `TSS_MPC`)
 - [ ] All-in-one `docker-compose` deployment stack (MySQL + Redis + Kafka + Cold/Hot + Console)
 - [ ] Prometheus + Grafana observability dashboards (block lag, hot wallet balance alerts, sweep metrics)
 - [ ] Gasless atomic sweeping via `CREATE2` / EIP-7702 pre-computed deposit accounts
-- [ ] Threshold Signature Scheme (TSS / MPC) multi-party approval plugin for `wallet-cold`
 
 ---
 

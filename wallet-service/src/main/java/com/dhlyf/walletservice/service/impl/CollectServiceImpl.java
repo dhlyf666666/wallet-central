@@ -75,7 +75,12 @@ public class CollectServiceImpl extends ServiceImpl<CollectMapper, Collect> impl
                 try {
                     requiresNewTx.executeWithoutResult(status -> collectAccountOne(coin, snapshot));
                 } catch (Exception e) {
-                    log.error("归集账户 ID:{} 失败并已独立回滚: {}", snapshot.getId(), e.getMessage(), e);
+                    String msg = e.getMessage() != null ? e.getMessage() : "";
+                    if (msg.contains("MULTISIG_PENDING_QUORUM:")) {
+                        log.info("归集账户 ID:{} 已发起冷库 M-of-N 多签提案并挂起等待审批放行: {}", snapshot.getId(), msg);
+                    } else {
+                        log.error("归集账户 ID:{} 失败并已独立回滚: {}", snapshot.getId(), msg, e);
+                    }
                 }
             }
         }

@@ -58,11 +58,11 @@
 <table>
   <tr>
     <td width="50%" valign="top">
-      <h3>🔐 Keystore V3 密封金库与数据库/热端零私钥架构</h3>
+      <h3>🔐 Keystore V3 密封金库与三模式可插拔多签 / MPC 托管</h3>
       <ul>
-        <li><b>Keystore V3 + HD 分层确定性派生</b>：冷库 <code>wallet-cold</code> 采用 <code>PBKDF2-HMAC-SHA512</code>（210,000 次迭代）+ <code>AES-256-GCM</code> 密封 512-bit 主种子，按 <code>BIP-32/BIP-44</code> 与 <code>SLIP-0010</code> 派生全部 18 链充值与热钱包密钥，签名后瞬态擦除内存。</li>
-        <li><b>数据库与热端 100% 零私钥</b>：MySQL <code>address</code> 表与 18 个热钱包节点<b>仅保存公开地址与 HD 路径引用</b>（既无明文私钥，亦无私钥密文），私钥永不跨网传输。</li>
-        <li><b>防重放双层 RSA-2048 信封</b>：签名请求仅携带公开 <code>fromAddress</code> 与待签交易，叠加双层 RSA-2048 + 时间窗一次性 Nonce 防重放保护。</li>
+        <li><b>数据库与热端 100% 零私钥</b>：MySQL <code>address</code> 表与 18 个热钱包节点<b>仅保存公开地址与 HD 路径</b>（零明文、零密文私钥），私钥永不跨网传输。</li>
+        <li><b>Keystore V3 + GF(2<sup>8</sup>) Shamir 门限分片解锁</b>：采用 <code>PBKDF2-HMAC-SHA512</code>（21 万次迭代）+ <code>AES-256-GCM</code> 密封主种子，支持拆分为 <code>N</code> 份保管人分片，集齐任意 <code>M</code> 份协同解锁金库。</li>
+        <li><b>三种多签方案按配置自由切换（全局或分链混用）</b>：通过 <code>cold.multisig.mode</code> 与 <code>cold.multisig.chain-modes.*</code> 一键切换 <b><code>POLICY_QUORUM</code></b>（全 18 链离线 Ed25519 审批仲裁）、<b><code>ONCHAIN_MULTISIG</code></b>（Safe EIP-712 / 波场原生权限多签 / BIP-67 P2SH / Sui <code>0x03</code> / Aptos <code>0x01</code> / XRPL <code>SMT</code>）与 <b><code>TSS_MPC</code></b>（<code>(t,n)</code> 无私钥重构门限 ECDSA &amp; FROST Ed25519）。</li>
       </ul>
     </td>
     <td width="50%" valign="top">
@@ -287,16 +287,42 @@ public class ExchangeDepositHook implements DepositArrivalHook {
 
 ---
 
+## 三种多签与门限托管模式（支持全局或按链自由配置）
+
+在 `wallet-cold` 中通过 `cold.multisig.mode`（全局默认）与 `cold.multisig.chain-modes.<CHAIN>`（单链覆盖）按需启用或混合搭配以下多签策略：
+
+| 模式配置值 | 密码学机制 | 额外链上 Gas | 适用场景 |
+| --- | --- | :---: | --- |
+| **`SINGLE`** *(默认)* | 1-of-1 Keystore V3 (`PBKDF2-HMAC-SHA512` + `AES-256-GCM`) + `BIP-32/SLIP-0010` 瞬态派生单签 | 零额外 Gas | 小额自动化热钱包秒级出金 |
+| **`POLICY_QUORUM`** | GF($2^8$) Shamir `M-of-N` 门限分片解锁金库 + 全 18 链风控官 `Ed25519` 离线数字签名仲裁放行 | 零额外 Gas | 18 条异构公链统一多人风控审批 |
+| **`ONCHAIN_MULTISIG`** | EVM Safe EIP-712 `execTransaction`、波场原生账户权限多签、BTC/LTC/DOGE BIP-67 P2SH `OP_CHECKMULTISIG`、Sui `0x03` MultiSig、Aptos `0x01` MultiEd25519、XRPL `SMT` | 视公链规则 | 链上公开可审计的财库多签金库 |
+| **`TSS_MPC`** | $(t, n)$ Threshold `secp256k1` ECDSA + Threshold `Ed25519` FROST 两轮偏签名（独立 `AES-256-GCM` 分片存储，**内存中永不重构完整私钥**） | 零额外 Gas | 机构级全 18 链无单点 MPC 门限托管 |
+
+```properties
+# 全局默认多签策略 + M-of-N 阈值
+cold.multisig.mode=POLICY_QUORUM
+cold.multisig.threshold=2
+cold.multisig.total-signers=3
+
+# 同一台冷库按公链异构混用不同多签方案（可选）
+cold.multisig.chain-modes.ETH=TSS_MPC
+cold.multisig.chain-modes.SOL=TSS_MPC
+cold.multisig.chain-modes.TRX=ONCHAIN_MULTISIG
+cold.multisig.chain-modes.BTC=ONCHAIN_MULTISIG
+```
+
+---
+
 ## 演进路线图 (Roadmap)
 
-- [x] 冷热分离双层 RSA-2048 信封 + 内存 `AES-256` 主密钥保险箱
+- [x] 冷热分离双层 RSA-2048 信封 + Keystore V3 (`PBKDF2-HMAC-SHA512` + `AES-256-GCM`) 零私钥数据库架构
 - [x] 可插拔上下游清结算业务钩子（`HMAC-SHA256` Webhook + Java SPI）
 - [x] 18 条主流公链地址派生、离线签名、扫块入账、提现广播与自动归集全覆盖
 - [x] 前后端分离可视化运营审计控制台（9 大核心账务视图）
+- [x] 可插拔三模式多签与门限托管引擎（`POLICY_QUORUM` + Shamir 分片、`ONCHAIN_MULTISIG` 链上原生多签、`(t,n)` `TSS_MPC` 门限签名）
 - [ ] `docker-compose` 一键全栈容器化编排（MySQL + Redis + Kafka + Cold/Hot + Console）
 - [ ] Prometheus + Grafana 实时可观测性大盘（各链扫块延迟、热钱包余额水位告警、归集成功率）
 - [ ] 基于 EIP-7702 / `CREATE2` 预计算地址的免垫付 Gas 原子归集
-- [ ] TSS / MPC 门限签名冷钱包多签审批插件
 
 ---
 

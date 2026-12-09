@@ -30,6 +30,10 @@
      2. 使用热钱包自身私钥 `REQUEST_PRIVATE_KEY` 执行内层 RSA-2048 签名加密（身份认证，防伪造请求源）；
      3. 使用冷钱包公钥 `COOL_PUBLIC_KEY` 执行外层 RSA-2048 信封加密（机密性保护，仅冷钱包可解）。
    - 冷钱包验签通过后，在受控内存内根据 `(chain, fromAddress)` 瞬态派生 32 字节子私钥完成离线签名，并在 `finally` 块中立即调用 `Arrays.fill(keyBytes, (byte) 0)` 擦除内存私钥，仅向热钱包返回已签名的原始交易字节流。
+3. **三模式可插拔多签与门限密码学托管引擎（`cold.multisig.mode` & `cold.multisig.chain-modes.<CHAIN>`）**
+   - **`POLICY_QUORUM`（策略仲裁多签 + GF($2^8$) Shamir 分片金库）**：主口令支持按有限域 GF($2^8$) (`0x11B`) 拆分为 `M-of-N` 保管人分片协同解锁（`/cold/vault/shamir/*`）；全 18 链交易签名前由 `PolicyQuorumEngine` 校验 `M-of-N` 风控审批员的离线 `Ed25519` 数字签名并执行一次性核销防重放，未达阈值时返回 `202 MULTISIG_PENDING_QUORUM`，链上零额外 Gas 开销。
+   - **`ONCHAIN_MULTISIG`（链上原生 / 智能合约多签）**：由 `OnChainMultisigEngine` 从隔离共签分支（`account = 2`）构造原生链上多签报文：EVM 7 链输出标准 **Safe EIP-712 `SafeTx`** 升序 Owner 紧凑签名与 `execTransaction` 交易；波场输出 **Account Permission 多重签名 Protobuf**；BTC / LTC / DOGE 输出 **BIP-67 字典序公钥 `P2SH OP_CHECKMULTISIG`** 赎回脚本与解锁脚本；Sui 输出 **`0x03` MultiSig**；Aptos 输出 **`0x01` MultiEd25519**；XRPL 输出 **`SMT\0` Signers 多签**。
+   - **`TSS_MPC`（$(t, n)$ 无私钥重构门限密码学签名）**：由 `TssMpcEngine` 在椭圆曲线阶 $\mathbb{Z}_q$ 上拆分密钥标量并以独立派生 KEK 加密存储至 `mpc-shard-{i}.v3.json`（`0600`）；`secp256k1` 公链执行两轮盲化随机数 **Threshold ECDSA** 偏签名聚合，`Ed25519` 公链执行两轮 **Threshold Ed25519 FROST**（Edwards25519 素数域点承诺 + 局部偏签名）聚合，全程不在内存中还原完整私钥，且链上产物与标准单签 100% 一致。
 
 ---
 

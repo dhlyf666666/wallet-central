@@ -98,6 +98,41 @@ mysql -u root -p manage < wallet-central/manage_init.sql
      -d '{"chainType": "ETH", "count": 50}'
    ```
 
+3. **配置三模式多签与 Shamir M-of-N 金库协同解锁（可选）**：
+   - **配置全局或按公链多签模式**（支持 `SINGLE` / `POLICY_QUORUM` / `ONCHAIN_MULTISIG` / `TSS_MPC` 混合配置）：
+   ```properties
+   cold.multisig.mode=POLICY_QUORUM
+   cold.multisig.threshold=2
+   cold.multisig.total-signers=3
+   cold.multisig.chain-modes.ETH=TSS_MPC
+   cold.multisig.chain-modes.SOL=TSS_MPC
+   cold.multisig.chain-modes.TRX=ONCHAIN_MULTISIG
+   cold.multisig.chain-modes.BTC=ONCHAIN_MULTISIG
+   ```
+   - **GF($2^8$) Shamir 分片初始化与 M-of-N 协同解锁**：
+   ```bash
+   # 将金库主口令拆分为 2-of-3 Shamir 分片并立即进入锁定态
+   curl -X POST http://127.0.0.1:8099/cold/vault/shamir/split \
+     -H "Content-Type: application/json" -H "X-Cold-Admin-Token: ${COLD_ADMIN_TOKEN}" \
+     -d '{"threshold": 2, "totalShares": 3, "initializeVault": true, "lockImmediately": true}'
+
+   # 由任意 2 名保管人分别提交各自持有的 SSS1-... 分片即可协同解锁金库
+   curl -X POST http://127.0.0.1:8099/cold/vault/shamir/unlock-share \
+     -H "Content-Type: application/json" -H "X-Cold-Admin-Token: ${COLD_ADMIN_TOKEN}" \
+     -d '{"custodianId": "cfo", "share": "SSS1-2-3-1-..."}'
+   ```
+   - **链上多签账户查询（`ONCHAIN_MULTISIG`）与策略审批（`POLICY_QUORUM`）**：
+   ```bash
+   # 查询 BTC P2SH 赎回脚本 / TRON 权限多签配置 JSON / Safe 多签地址
+   curl -s "http://127.0.0.1:8099/cold/multisig/onchain/account?chainType=BTC" | jq .
+
+   # 查看待审批多签提案并提交审批员离线 Ed25519 数字签名
+   curl -s "http://127.0.0.1:8099/cold/multisig/proposals?status=PENDING_QUORUM" | jq .
+   curl -X POST "http://127.0.0.1:8099/cold/multisig/proposals/${PROPOSAL_ID}/approve" \
+     -H "Content-Type: application/json" \
+     -d '{"approverId": "risk-officer-1", "signatureHex": "..."}'
+   ```
+
 ---
 
 ## 5. 各公链关键配置核对表（热钱包节点 100% 零私钥）

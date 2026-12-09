@@ -72,7 +72,15 @@ class MultiChainColdWalletTest {
         ReflectionTestUtils.setField(vault, "keystorePathConfig", keystoreFile.toString());
         vault.initializeNewVault(TEST_PASSPHRASE.toCharArray(), TEST_MNEMONIC);
 
-        signController = new ColdSignController(vault);
+        com.dhlyf.walletcold.multisig.MultisigProperties msProps = new com.dhlyf.walletcold.multisig.MultisigProperties();
+        msProps.setMpcShardDir(tempDir.resolve("mpc-shards").toString());
+        signController = new ColdSignController(
+                vault,
+                msProps,
+                new com.dhlyf.walletcold.multisig.PolicyQuorumEngine(msProps),
+                new com.dhlyf.walletcold.multisig.OnChainMultisigEngine(vault, msProps),
+                new com.dhlyf.walletcold.multisig.TssMpcEngine(vault, msProps)
+        );
         ReflectionTestUtils.setField(signController, "coolPrivateKey", coolPriv);
         ReflectionTestUtils.setField(signController, "requestPublicKey", reqPub);
         ReflectionTestUtils.setField(signController, "requestSignKey", signKey);

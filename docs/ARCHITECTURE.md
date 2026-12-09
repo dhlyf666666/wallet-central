@@ -1,113 +1,108 @@
-# 系统架构与核心数据流设计
+# 系统架构与数据库表设计（通俗详解版）
 
-本文档详细阐述 **Wallet Central** 的分层结构、冷热钱包密码学信任边界、核心清结算状态机以及数据库表结构设计。
+这份文档帮你彻底搞清楚：**Wallet Central 为什么要拆成冷钱包和热钱包？一笔充币和提币在系统内部是怎么流转的？数据库里那 9 张表各自存了什么？**
 
 ---
 
-## 1. 模块分层职责
+## 1. 一张表看懂各个模块分别是干嘛的
 
-| 层级 | 模块 | 说明 |
+| 模块名 | 通俗定位 | 具体干什么活？ |
 | --- | --- | --- |
-| **领域与协议层** | `wallet-model` | 定义公链枚举 `Chain`、提现状态机 `WithdrawStatus`、冷热通信参数加解密 `CoolWalletFormatParam` 以及业务钩子协议 `HookEnvelope` / `HookSignUtil`。 |
-| **数据持久层** | `wallet-dao` | 基于 MyBatis-Plus 3.5 与 `dynamic-datasource` 封装 9 张核心账务表的 ORM 实体与 Mapper（支持 `SELECT ... FOR UPDATE` 悲观锁账变）。 |
-| **中间件支撑层** | `wallet-support` | 封装 Lettuce `RedisTemplate`、`Redisson` 分布式可重入锁与动态编程式 `DynamicKafkaListenerService` 消费容器。 |
-| **清结算与钩子层** | `wallet-service` | 实现与公链无关的通用账务流转（`AccountService`）、入账落库（`DepositTopicConsumerImpl`）、持久化通知投递（`NotifyServiceImpl`）、提现调度（`WithdrawServiceImpl`）、自动归集（`CollectServiceImpl`）、`StandardChainWorkerAutoConfig` 自动引导器及业务钩子 SPI。 |
-| **通用 EVM 引擎层** | `wallet-evm-core` | 抽象 EIP-155 兼容公链的统一区块扫描、ERC-20 解析、Gas 估算与离线签名流程，驱动 Polygon / Arbitrum / Optimism / Base / Avalanche 等 EVM L1/L2 模块。 |
-| **18 链公链适配层** | `wallet-{eth,bsc,polygon,arb,op,base,avax,sol,sui,apt,ton,tron,xrp,btc,ltc,doge,fil,aleo}` | 各公链独立运行的 Spring Boot Worker，实现 `ChainService` 与 `ChainTopicConsumerService`，对接各链 JSON-RPC / REST / gRPC 节点。 |
-| **冷钱包隔离层** | `wallet-cold` | 独立运行于受控安全区的签名与密钥托管服务，提供 18 链 `/cold/address/*` 地址派生与 `/sign/*` 离线签名接口。 |
+| **`wallet-cold`** | **冷钱包加密保险箱（核心重地）** | 唯一保管密钥的地方。负责生成 18 条链的充值地址、给提现和归集交易离线盖章签名，支持单签与 3 种多签模式。 |
+| **`wallet-eth` / `wallet-tron` / `wallet-sol` 等 18 个模块** | **各条公链的热钱包打工人** | 每条公链一个独立程序，**身上没有任何私钥**。只负责：① 盯区块链看有没有人充钱；② 找冷钱包拿签名并把提现交易广播上链。 |
+| **`wallet-evm-core`** | **EVM 公链通用模板** | 把 Polygon、Arbitrum、Optimism、Base、Avalanche 等兼容以太坊的公链抽成了公共模板，以后再加一条新 EVM 链只要写 10 行配置。 |
+| **`wallet-service`** | **清结算总管家** | 所有公链共用的入账加钱、提现状态流转、零散资金自动归集、缺 Gas 自动打路费、以及跟上游业务发 Webhook 通知。 |
+| **`wallet-dao` / `wallet-model` / `wallet-support`** | **数据库、协议与缓存底座** | 封装 MySQL 9 张账务表、Redis 缓存与分布式锁、Kafka 排队消费以及冷热通信双层 RSA 加密工具。 |
 
 ---
 
-## 2. 冷热钱包密码学信任边界（零私钥数据库与 Keystore V3 HD 隔离）
+## 2. 私钥安全是怎么做到的？（就算数据库被拖库也不丢币）
 
-1. **BIP-32 / BIP-44 / SLIP-0010 分层确定性派生与 Keystore V3 密封存储**
-   - `wallet-cold` 采用机构级 **Encrypted Keystore V3** 规范（`~/.wallet-central/cold-vault/keystore.v3.json`，POSIX `0600` 权限）：操作员口令经 **`PBKDF2-HMAC-SHA512`（210,000 次迭代 + 256-bit 随机盐）** 派生 256-bit KEK，以 **`AES-256-GCM`（96-bit 随机 IV + 128-bit 认证标签 + AAD 绑定）** 密封 512-bit 主种子（Master Seed），口令与 KEK 永不落盘且用完即清零。
-   - 全部 18 条公链按 **SLIP-0044** 独立 CoinType 严格密码学隔离：`secp256k1` 公链遵循 **BIP-32 / BIP-44**（`m/44'/{coinType}'/{account}'/0/{index}`），`Ed25519` 公链遵循 **SLIP-0010** 全硬化派生（`m/44'/{coinType}'/{account}'/{index}'`）；其中 `account = 0` 派生用户充值地址，`account = 1` 派生各链热钱包出金地址。
-   - **业务数据库与热钱包节点 100% 零私钥**：MySQL `manage.address` 表仅存储公开地址 `address`、HD 派生路径 `hd_path` 与公钥指纹 `key_fingerprint`（**既无明文私钥，亦无私钥密文**）；全部 18 个热钱包 Worker 配置文件均只配置公开地址 `hotWalletAddress`，彻底杜绝数据库拖库或热钱包宿主机沦陷导致的私钥泄露。
-2. **冷热传输层零私钥双向非对称保护（`CoolWalletFormatParam`）**
-   - 热钱包发起签名请求时，**仅传输公开 `fromAddress` 与未签名交易参数（严禁跨网传输任何私钥）**：
-     1. 自动注入时间戳 `_ts` 与一次性随机 `_nonce`（5 分钟时间窗 + 防重放缓存），附加上共享签名盐计算 `BCrypt` 摘要；
-     2. 使用热钱包自身私钥 `REQUEST_PRIVATE_KEY` 执行内层 RSA-2048 签名加密（身份认证，防伪造请求源）；
-     3. 使用冷钱包公钥 `COOL_PUBLIC_KEY` 执行外层 RSA-2048 信封加密（机密性保护，仅冷钱包可解）。
-   - 冷钱包验签通过后，在受控内存内根据 `(chain, fromAddress)` 瞬态派生 32 字节子私钥完成离线签名，并在 `finally` 块中立即调用 `Arrays.fill(keyBytes, (byte) 0)` 擦除内存私钥，仅向热钱包返回已签名的原始交易字节流。
-3. **三模式可插拔多签与门限密码学托管引擎（`cold.multisig.mode` & `cold.multisig.chain-modes.<CHAIN>`）**
-   - **`POLICY_QUORUM`（策略仲裁多签 + GF($2^8$) Shamir 分片金库）**：主口令支持按有限域 GF($2^8$) (`0x11B`) 拆分为 `M-of-N` 保管人分片协同解锁（`/cold/vault/shamir/*`）；全 18 链交易签名前由 `PolicyQuorumEngine` 校验 `M-of-N` 风控审批员的离线 `Ed25519` 数字签名并执行一次性核销防重放，未达阈值时返回 `202 MULTISIG_PENDING_QUORUM`，链上零额外 Gas 开销。
-   - **`ONCHAIN_MULTISIG`（链上原生 / 智能合约多签）**：由 `OnChainMultisigEngine` 从隔离共签分支（`account = 2`）构造原生链上多签报文：EVM 7 链输出标准 **Safe EIP-712 `SafeTx`** 升序 Owner 紧凑签名与 `execTransaction` 交易；波场输出 **Account Permission 多重签名 Protobuf**；BTC / LTC / DOGE 输出 **BIP-67 字典序公钥 `P2SH OP_CHECKMULTISIG`** 赎回脚本与解锁脚本；Sui 输出 **`0x03` MultiSig**；Aptos 输出 **`0x01` MultiEd25519**；XRPL 输出 **`SMT\0` Signers 多签**。
-   - **`TSS_MPC`（$(t, n)$ 无私钥重构门限密码学签名）**：由 `TssMpcEngine` 在椭圆曲线阶 $\mathbb{Z}_q$ 上拆分密钥标量并以独立派生 KEK 加密存储至 `mpc-shard-{i}.v3.json`（`0600`）；`secp256k1` 公链执行两轮盲化随机数 **Threshold ECDSA** 偏签名聚合，`Ed25519` 公链执行两轮 **Threshold Ed25519 FROST**（Edwards25519 素数域点承诺 + 局部偏签名）聚合，全程不在内存中还原完整私钥，且链上产物与标准单签 100% 一致。
+很多自己写的小钱包把明文私钥（甚至简单加密的私钥）直接塞在数据库 `address` 表或者热钱包 `application.properties` 里——一旦公网服务器或数据库被黑客攻破，所有资金瞬间归零。
+
+**Wallet Central 采用了真正的机构级“零私钥外泄”设计：**
+
+1. **数据库与热钱包 100% 零私钥**
+   - MySQL 的 `address` 表里**只存公开收款地址、派生路径编号（比如 `m/44'/60'/0'/0/5`）和公钥指纹**，连加密后的私钥都不存！
+   - 18 个连公网的热钱包程序里也只配了公开地址。就算黑客把整库拖走、把热钱包机器拿走，也拿不到半个私钥。
+2. **冷钱包 Keystore V3 密封保险箱**
+   - 冷钱包 `wallet-cold` 只用一套主种子就能按国际标准（`BIP-32 / BIP-44 / SLIP-0010`）推导出全部 18 条链成千上万个地址的私钥。
+   - 这套主种子平时用你的高强度主密码经过 **21 万次 `PBKDF2-HMAC-SHA512` + `AES-256-GCM`** 锁在 `0600` 权限的 `keystore.v3.json` 里。每次签名时只在内存里算出那一个子私钥，签完名毫秒级立刻清零内存（`Arrays.fill(0)`）。
+3. **三种可配置多签保护（按配置随时切换）**
+   - **`POLICY_QUORUM`（多人签字审批放行）**：主密码支持用 **Shamir 分片**拆给多个合伙人联合开锁；每笔出金必须集齐 `M` 位风控官各自的离线 `Ed25519` 签字才给盖章，链上零额外手续费。
+   - **`ONCHAIN_MULTISIG`（链上原生多签）**：直接产出以太坊 **Safe 多签合约交易**、**波场原生账户权限多签**、**比特币 `3...` 开头 P2SH 多签脚本**、**Sui / Aptos / XRP 原生多签**。
+   - **`TSS_MPC`（MPC 门限签名）**：把密钥拆成 `N` 份各自独立加密的分片文件（`mpc-shard-{i}.v3.json`），签交易时任意 `M` 个分片各算一半偏签名直接拼出合法签名，**全程在内存里也绝不还原完整私钥**！
 
 ---
 
-## 3. 核心业务时序
+## 3. 核心业务流程图
 
-### 3.1 区块扫描、充值入账与到账钩子回调
+### 3.1 用户充币是怎么被扫到并通知你的？
+
+为了防止区块链突然交易暴增把系统卡死或漏单，热钱包用 Kafka 分成了**“记块号 ➔ 筛交易 ➔ 入账发通知”**三步流水线：
 
 ```mermaid
 sequenceDiagram
-    participant Node as 区块链 RPC 节点
-    participant Job as 热钱包定时任务 (scanBlock)
-    participant Redis as Redis 地址/游标缓存
-    participant Kafka as Apache Kafka
-    participant Worker as 热钱包消费线程
-    participant DB as MySQL (manage)
-    participant Hook as 上游业务系统 (DepositArrivalHook)
+    participant Node as 区块链节点
+    participant Hot as 热钱包扫链任务
+    participant Kafka as Kafka 队列
+    participant DB as MySQL 账务库
+    participant Biz as 你的业务系统
 
-    Job->>Redis: 增量同步新增充值地址 & 读取已扫块高
-    Job->>Node: 查询链上最新块高 (latest - confirmBlocks)
-    Job->>Kafka: 投递待扫区块号至 {chain}_block_number
-    Kafka-->>Worker: 消费区块号，拉取区块内交易列表
-    Worker->>Kafka: 投递候选交易哈希至 {chain}_tx
-    Kafka-->>Worker: 消费交易哈希，校验回执状态并匹配 Redis 充值地址/合约
-    Worker->>Kafka: 命中平台充值地址，投递标准化报文至 {chain}_deposit
-    Kafka-->>Worker: DepositTopicConsumerImpl 消费入账
-    Worker->>DB: 写入 deposit + 行锁更新 account 余额 + 记录 account_transaction + 写入 notify(status=0)
-    Job->>DB: NotifyService 轮询待通知记录 (status in 0,2)
-    Job->>Hook: 发送 HMAC-SHA256 签名 Webhook (或执行本地 SPI)
-    Hook-->>Job: 返回 {"code": 0}
-    Job->>DB: 更新 notify.status = 1 (已完成)
+    Hot->>Node: 1. 查询最新已确认的区块高度
+    Hot->>Kafka: 2. 把待扫区块号放进 {链}_block_number 队列
+    Kafka-->>Hot: 3. 拉出该区块里所有交易哈希，放进 {链}_tx 队列
+    Kafka-->>Hot: 4. 检查收款方是不是我们的充值地址（查 Redis 秒级匹配）
+    Hot->>Kafka: 5. 命中！把充值详情放进 {链}_deposit 队列
+    Kafka-->>DB: 6. 同一个数据库事务内：写充值表 + 给分户账加余额 + 生成待发送通知
+    Hot->>Biz: 7. 发送带 HMAC-SHA256 签名的充值到账 Webhook
+    Biz-->>Hot: 8. 返回 {"code": 0}，通知状态标为“已完成”
 ```
 
-### 3.2 提现增量拉取、离线签名与状态回推
+### 3.2 用户提币是怎么安全打款上链的？
 
 ```mermaid
 sequenceDiagram
-    participant Hook as 上游业务系统 (WithdrawLifecycleHook)
-    participant Hot as 热钱包 (WithdrawServiceImpl)
-    participant DB as MySQL (withdraw)
-    participant Cold as 冷钱包 (wallet-cold)
-    participant Node as 区块链 RPC 节点
+    participant Biz as 你的业务系统
+    participant Hot as 热钱包提现任务
+    participant DB as MySQL (withdraw 表)
+    participant Cold as 内网冷钱包 (8099)
+    participant Node as 区块链节点
 
-    Hot->>DB: 查询本链最大 biz_id 作为增量游标
-    Hot->>Hook: pullPendingWithdraws(chain, lastBizId)
-    Hook-->>Hot: 返回待出金订单列表
-    Hot->>DB: 幂等去重入库 withdraw (status = 0 SAVED)
-    Hot->>DB: handleWithdraw 锁定状态为 1 (PENDING)，检查热钱包链上余额
-    Hot->>Cold: POST /sign/{chain} (RSA 双层加密待签参数)
-    Cold-->>Hot: 返回已签名原始交易 Hex
-    Hot->>Node: 广播原始交易上链，获取 txHash
-    Hot->>DB: 更新 withdraw.hash 及 status = 2 (HASHED)
-    Hot->>Hook: pushWithdraw 回推 onWithdrawHashed(bizId, txHash)
-    Hook-->>Hot: 返回 {"code": 0}
-    Hot->>DB: 更新 withdraw.status = 3 (PUSHED)
+    Hot->>Biz: 1. 定时拉取审核通过的新提现单 (/hook/withdraw/pull)
+    Biz-->>Hot: 2. 返回新提现单列表
+    Hot->>DB: 3. 幂等存入 withdraw 表 (状态 0: 待处理)
+    Hot->>DB: 4. 乐观锁抢占状态改为 1 (上链中)，防并发重复打款
+    Hot->>Cold: 5. 双层 RSA 加密发送“未签名交易 + 公开出金地址”（无任何私钥传输）
+    Note over Cold: 若开启 POLICY_QUORUM 多签且未凑够审批，<br/>返回 202 挂起等待风控官签字；<br/>审批通过（或单签/MPC/链上多签）后完成离线签名
+    Cold-->>Hot: 6. 仅返回签好名的原始交易字节串
+    Hot->>Node: 7. 广播上链，拿到链上 txHash
+    Hot->>DB: 8. 保存 txHash，状态改为 2 (已上链)
+    Hot->>Biz: 9. 回调通知你提现已汇出 (/hook/withdraw/push)
+    Biz-->>Hot: 10. 返回 {"code": 0}，状态改为 3 (全部完成)
 ```
 
-### 3.3 充值账户自动归集与手续费补给
+### 3.3 零散充值地址里的钱是怎么自动归集（含自动打 Gas）的？
 
-1. 定时任务调用 `CollectServiceImpl.collectAccount()`，遍历当前公链所有配置币种（`coin`），筛选 `account.balance >= coin.min_collect_amount` 的充值账户。
-2. **主链币归集（`type = main`）**：实时估算链上 Gas 费用 `fee`，全额扣减账面余额归零并生成 `collect` 类型的 `account_transaction`，仅携带充值地址公开 `fromAddress` 请求冷库 Keystore V3 瞬态派生子私钥完成离线签名，将 `balance - fee` 全额归集至 `wallet.collectAddress` 并写入 `collect` 表。
-3. **合约代币归集（`type = token`）**：先检查充值地址上的主链币余额是否足以支付合约转账 Gas（或 TRON 带宽/能量）；若主链币不足，自动由热钱包向该地址打入所需手续费并记录 `fee_transfer` 表，待下一周期 Gas 到账后执行代币归集。
+1. 热钱包定时扫描 `account` 分户余额表，找出**余额 ≥ 该币种设定的最小归集金额（`min_collect_amount`）**的充值地址。
+2. **如果是主链币（比如 ETH、TRX、SOL）**：直接算好当前链上手续费 `fee`，把 `余额 - fee` 干干净净全部转到你的总归集冷地址 `wallet.collectAddress`，分户账面清零。
+3. **如果是代币（比如 USDT-ERC20、USDT-TRC20）**：
+   - 先看这个充值地址上有没有足够的主链币（ETH / TRX）付路费；
+   - **如果没路费**：热钱包自动先给它打一笔精准的 Gas 过去，并在 `fee_transfer` 表记一笔账；
+   - **等下个周期路费到账了**：立刻把里面的 USDT 全额归集到你的总冷库地址！
 
 ---
 
-## 4. 核心数据表字典
+## 4. 数据库 9 张核心账务表字典（查库对账必看）
 
-| 表名 | 用途 | 关键字段说明 |
+| 表名 | 大白话用途 | 核心字段说明 |
 | --- | --- | --- |
-| `coin` | 币种与代币合约配置 | `chain_type`（主链）、`type`（`main` 主链币 / `token` 代币）、`address`（合约地址，主链币为 `"0"`）、`coin_decimals`、`min_collect_amount` |
-| `address` | 托管充值地址池（零私钥） | `chain_type`、`address`（公开地址）、`hd_path`（BIP-44 / SLIP-0010 派生路径）、`key_fingerprint`（公钥指纹） |
-| `account` | 地址资产分户账 | `coin_id`、`coin_name`、`address`、`balance`（支持 `FOR UPDATE` 行级锁更新） |
-| `account_transaction` | 账变流水明细 | `account_id`、`type`（`deposit` / `collect`）、`ref_id`、`amount`、`real_amount`、`fee` |
-| `deposit` | 链上充值记录 | `hash`（唯一索引幂等防重）、`from_address`、`to_address`、`amount`、`block_number`、`status` |
-| `withdraw` | 链上提现记录 | `biz_id`（上游单号）、`transaction_type`（`0` 主链币 / `1` 代币）、`status`（`0` 已保存, `1` 上链中, `2` 已上链, `3` 已回推, `4` 待撤销, `5` 已撤销, `6` 余额不足） |
-| `collect` | 资金归集记录 | `transaction_id`、`collect_from_address`、`collect_to_address`、`collect_amount`、`collect_hash` |
-| `fee_transfer` | 归集 Gas 补给台账 | `account_id`、`from_address`（热钱包）、`to_address`、`amount`、`txid` |
-| `notify` | 到账钩子异步投递表 | `url`、`params`（签名信封 JSON）、`status`（`0` 待通知, `1` 成功, `2` 重试中, `3` 超限终止）、`error_count` |
+| **`coin`** | **支持哪些币种与代币合约** | `chain_type`（哪条链）、`type`（`main` 主链币 / `token` 代币）、`address`（代币合约地址，主链币填 `"0"`）、`coin_decimals`（精度位数）、`min_collect_amount`（满多少自动归集） |
+| **`address`** | **分配给用户的充值地址池** | `chain_type`、`address`（公开收款地址）、`hd_path`（冷库派生路径）、`key_fingerprint`（公钥指纹，**全表零私钥**） |
+| **`account`** | **每个充值地址当前的余额** | `coin_id`、`coin_name`、`address`、`balance`（当前还没归集走的账面余额，带数据库行锁保护） |
+| **`account_transaction`** | **余额变动会计流水** | 每笔 `deposit`（充值加钱）和 `collect`（归集扣钱）都会在这里留下一条不可篡改的账变记录 |
+| **`deposit`** | **链上充值入账记录** | `hash`（链上交易哈希，防重唯一索引）、`from_address`、`to_address`、`amount`、`block_number`、`is_collect`（`0` 未归集 / `1` 已归集） |
+| **`withdraw`** | **提现打款状态表** | `biz_id`（你业务系统的提现单号）、`address`、`amount`、`hash`、`status`（`0` 待处理, `1` 上链中, `2` 已上链, `3` 已回推给业务, `4` 待撤销, `5` 已撤销, `6` 热钱包余额不足） |
+| **`collect`** | **自动归集汇总记录** | `collect_from_address`（哪个用户充值地址）、`collect_to_address`（归集到了哪个总金库）、`collect_amount`、`collect_hash` |
+| **`fee_transfer`** | **归集垫付 Gas 台账** | 热钱包给缺路费的代币充值地址打过多少主链币 Gas，每一笔 `txid` 和金额都在这里可查 |
+| **`notify`** | **发给业务系统的通知记录** | `url`、`params`（带签名的回调报文）、`status`（`0` 待发, `1` 成功, `2` 重试中, `3` 失败超 10 次暂停）、`error_count` |

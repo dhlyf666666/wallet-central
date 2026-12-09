@@ -1,37 +1,40 @@
-# 业务钩子接入规范（Hook SPI & Signed Webhook）
+# 上游业务回调与拉取对接指南（Webhook & Java SPI）
 
-Wallet Central 通过标准化的钩子层解耦底层区块链交互与上层业务账务系统（如中心化交易所、商户收银台、游戏资产后台）。核心接口位于 `wallet-service` 模块的 `com.dhlyf.walletservice.hook` 包下。
-
-系统提供三种接入模式，可按团队架构自由选型：
-
-1. **HTTP Webhook 模式（推荐跨语言 / 微服务架构）**：仅需在 `application.properties` 配置上游服务地址与签名密钥。
-2. **Spring Bean SPI 模式（推荐同技术栈定制 / 自定义 MQ 或 RPC）**：在 Spring 容器中实现 `DepositArrivalHook` 与 `WithdrawLifecycleHook` 接口即可自动接管。
-3. **本地独立闭环模式（开发联调 / 纯托管后台场景）**：当未配置外部 `wallet.hook.base-url` 时自动启用，所有账务流转在本地数据库闭环完成，通过管理控制台人工或 API 录入提现单。
+你的主业务系统（交易所、商城支付后台、Web3 游戏服务器）不需要懂任何区块链 RPC、也不需要引钱包的任何私有 SDK——只要通过 **4 个简单的 HTTP JSON 接口**，就能和 Wallet Central 无缝打通充值与提现。
 
 ---
 
-## 1. 配置项说明（`wallet.hook.*`）
+## 1. 三种接入方式，选最适合你的那一种
 
-| 配置项 | 默认值 | 说明 |
+1. **方式一：HTTP 签名 Webhook（最推荐，跨语言通用）**
+   - 不管你的后端是 **Go / Node.js / Python / PHP / Java**，只要在钱包配置文件填一行你的服务地址 `wallet.hook.base-url` 和签名密钥 `wallet.hook.secret` 就能直接用。
+2. **方式二：Java Spring 接口扩展（适合同在一个 Java 工程内深度定制）**
+   - 实现 `DepositArrivalHook` 和 `WithdrawLifecycleHook` 两个接口注册成 Spring Bean，你想直接发内部 RocketMQ、Kafka 或调 Dubbo/gRPC 都可以。
+3. **方式三：本地独立运行模式（测试联调 / 纯人工托管场景）**
+   - 当 `wallet.hook.base-url` 留空不填时自动生效，充值入账在钱包数据库内直接闭环，无需任何外部服务也能跑起来。
+
+---
+
+## 2. 配置项一览（写在热钱包配置或启动参数里）
+
+| 配置项 | 默认值 | 大白话说明 |
 | --- | --- | --- |
-| `wallet.hook.enabled` | `true` | 是否启用业务钩子回调与拉取 |
-| `wallet.hook.app-id` | `wallet-central` | 请求头与签名信封中的调用方标识 |
-| `wallet.hook.secret` | `wallet-hook-default-secret` | **生产必改**：HMAC-SHA256 共享签名密钥 |
-| `wallet.hook.timeout-ms` | `10000` | HTTP Webhook 超时时间（毫秒） |
-| `wallet.hook.pull-batch-size` | `50` | 单次增量拉取提现单最大条数 |
-| `wallet.hook.base-url` | `""` | 上游业务系统基础地址（配置后自动拼接默认路径；留空则启用本地闭环模式） |
-| `wallet.hook.deposit-arrive-url` | `{base-url}/hook/deposit/arrive` | 可选：单独覆盖充值到账回调完整 URL |
-| `wallet.hook.withdraw-pull-url` | `{base-url}/hook/withdraw/pull` | 可选：单独覆盖提现拉取完整 URL |
-| `wallet.hook.withdraw-push-url` | `{base-url}/hook/withdraw/push` | 可选：单独覆盖提现上链哈希回推完整 URL |
-| `wallet.hook.withdraw-cancel-url` | `{base-url}/hook/withdraw/cancel` | 可选：单独覆盖提现撤销回调完整 URL |
+| `wallet.hook.enabled` | `true` | 总开关，是否开启回调通知与提现拉取 |
+| `wallet.hook.app-id` | `wallet-central` | 请求头 `X-Wallet-App-Id` 与报文里的调用方名字 |
+| `wallet.hook.secret` | *(必填)* | **两边约定的加密签名密钥**（防别人伪造假充值通知骗你加钱！） |
+| `wallet.hook.base-url` | `""` | **你的业务系统地址**，例如 `http://10.0.0.5:9000`（配了它，下面 4 个路径会自动拼好） |
+| `wallet.hook.timeout-ms` | `10000` | HTTP 请求超时毫秒数（默认 10 秒） |
+| `wallet.hook.pull-batch-size` | `50` | 每次最多从你那里拉多少条待提现订单 |
+| `wallet.hook.deposit-arrive-url` | `{base-url}/hook/deposit/arrive` | 可选：如果你不想用默认路径，可以单独指定完整 URL |
+| `wallet.hook.withdraw-pull-url` | `{base-url}/hook/withdraw/pull` | 可选：单独指定提现拉取 URL |
+| `wallet.hook.withdraw-push-url` | `{base-url}/hook/withdraw/push` | 可选：单独指定提现上链回推 URL |
+| `wallet.hook.withdraw-cancel-url` | `{base-url}/hook/withdraw/cancel` | 可选：单独指定提现撤销通知 URL |
 
 ---
 
-## 2. HTTP Webhook 通信协议与验签算法
+## 3. 签名校验怎么算？（附 4 种语言现成代码，直接复制）
 
-### 2.1 统一请求信封（`HookEnvelope<T>`）
-
-所有请求均采用 `POST`，`Content-Type: application/json`，并附带请求头 `X-Wallet-App-Id`：
+钱包发给你的每一个 `POST` 请求，JSON 外壳都统一长这样：
 
 ```json
 {
@@ -41,27 +44,81 @@ Wallet Central 通过标准化的钩子层解耦底层区块链交互与上层�
   "timestamp": 1733683200000,
   "nonce": "8f3c1e7b9a4d4c20b1e2f3a4b5c6d7e8",
   "sign": "d9e9827e01f4d6e0fa245d98772d25a1008dd00c8aa079cccda1cfb843ed9e41",
-  "data": {}
+  "data": { ...具体数据... }
 }
 ```
 
-### 2.2 HMAC-SHA256 验签规则
+### 验签只需要 3 步：
+1. 把 `data` 里的字段按**字段名英文字母升序**排好，转成**不带多余空格**的 JSON 字符串 `payloadJson`（若 `data` 为 `null` 则取空字符串 `""`）；
+2. 用竖线 `|` 把 6 项拼成一行：`appId|chain|eventType|timestamp|nonce|payloadJson`；
+3. 用你们约定的 `secret` 计算 `HMAC-SHA256` 小写十六进制字符串，跟请求里的 `sign` 对比（同时建议检查 `timestamp` 与当前时间相差不超过 5 分钟，防止重放）。
 
-1. 将 `data` 对象按**字段名字典序（ASCII 升序）**序列化为紧凑无空格的 JSON 字符串 `payloadJson`（若 `data` 为 `null` 则取空串 `""`）。
-2. 使用竖线 `|` 依次拼接 6 个字段生成待签原文 `canonical`：
-   ```text
-   canonical = appId + "|" + chain + "|" + eventType + "|" + timestamp + "|" + nonce + "|" + payloadJson
-   ```
-3. 使用共享密钥 `secret` 计算 `HMAC-SHA256` 十六进制小写摘要，与请求体中的 `sign` 比对（建议同时校验 `|now - timestamp| <= 300_000 ms` 并基于 `nonce` 防重放）。
+### Node.js / TypeScript 验签代码
+```javascript
+const crypto = require('crypto');
 
-#### Python 接收端验签示例
+function verifyWalletWebhook(envelope, secret) {
+  // 1. 按 key 字母升序生成紧凑 JSON
+  const data = envelope.data;
+  let payloadJson = '';
+  if (data !== null && data !== undefined) {
+    const sorted = Object.keys(data).sort().reduce((acc, k) => {
+      acc[k] = data[k];
+      return acc;
+    }, {});
+    payloadJson = JSON.stringify(sorted);
+  }
+  // 2. 拼接待签原文
+  const canonical = [
+    envelope.appId || '',
+    envelope.chain || '',
+    envelope.eventType || '',
+    String(envelope.timestamp || ''),
+    envelope.nonce || '',
+    payloadJson
+  ].join('|');
 
+  // 3. 计算 HMAC-SHA256 并做常量时间比对
+  const expected = crypto.createHmac('sha256', secret).update(canonical, 'utf8').digest('hex');
+  const actual = String(envelope.sign || '').toLowerCase();
+  return expected.length === actual.length &&
+    crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(actual));
+}
+```
+
+### Go 验签代码
+```go
+package webhook
+
+import (
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"strings"
+)
+
+func VerifyWalletWebhook(appId, chain, eventType string, timestamp int64, nonce, sign string, data map[string]any, secret string) bool {
+	payloadJson := ""
+	if data != nil {
+		// Go 的 json.Marshal 对 map[string]any 默认就是按 key 字典序紧凑序列化！
+		b, _ := json.Marshal(data)
+		payloadJson = string(b)
+	}
+	canonical := fmt.Sprintf("%s|%s|%s|%d|%s|%s", appId, chain, eventType, timestamp, nonce, payloadJson)
+	mac := hmac.New(sha256.New, []byte(secret))
+	mac.Write([]byte(canonical))
+	expected := hex.EncodeToString(mac.Sum(nil))
+	return hmac.Equal([]byte(expected), []byte(strings.ToLower(sign)))
+}
+```
+
+### Python 验签代码
 ```python
-import hashlib
-import hmac
-import json
+import hashlib, hmac, json
 
-def verify_wallet_hook(envelope: dict, secret: str) -> bool:
+def verify_wallet_webhook(envelope: dict, secret: str) -> bool:
     data = envelope.get("data")
     payload_json = "" if data is None else json.dumps(data, separators=(",", ":"), sort_keys=True)
     canonical = "|".join([
@@ -73,101 +130,97 @@ def verify_wallet_hook(envelope: dict, secret: str) -> bool:
         payload_json,
     ])
     expected = hmac.new(secret.encode("utf-8"), canonical.encode("utf-8"), hashlib.sha256).hexdigest()
-    return hmac.compare_digest(expected, envelope.get("sign", "").lower())
+    return hmac.compare_digest(expected, str(envelope.get("sign", "")).lower())
 ```
 
-Java 接收端可直接使用 `wallet-model` 模块提供的 `HookSignUtil.verify(envelope, secret)`。
+### Java 验签代码
+如果你的业务也是 Java，直接引入或复制 `wallet-model` 中的工具类一行搞定：
+```java
+boolean ok = HookSignUtil.verify(envelope, secret);
+```
 
 ---
 
-## 3. 四大业务钩子报文契约
+## 4. 四个业务接口字段详解
 
-### 3.1 充值到账回调（`POST /hook/deposit/arrive`）
-
-- **`eventType`**: `DEPOSIT_ARRIVED`
-- **重试机制**：基于 `notify` 表持久化投递。上游返回 HTTP `200` 且 JSON `code` 为 `0`（或 `200`）时标记成功（`status = 1`）；否则累加 `error_count` 并在后续调度周期自动重试，连续失败满 10 次后标记为异常终止（`status = 3`），可通过管理后台人工重置重推。
-- **`data` 字段示例**：
-  ```json
-  {
-    "address": "0x3b5667402df2B857549669f15Ec720731d2ab7f8",
-    "amount": 1.25,
-    "blockHeight": 101,
-    "chainType": "ETH",
-    "contractAddress": "0",
-    "depositId": 2130381458975092737,
-    "fromAddress": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
-    "symbol": "ETH",
-    "transactionType": 0,
-    "txid": "0xcf48b8da3c52be7f0c8f3baa7aae30e77546149677a9d3af4ffad7223e89d0d8"
-  }
-  ```
-  > **幂等建议**：上游入账请以 `(chainType, txid, address)` 作为唯一幂等键。
-- **成功响应**：
-  ```json
-  { "code": 0, "message": "success", "data": true }
-  ```
-
-### 3.2 提现单增量拉取（`POST /hook/withdraw/pull`）
-
-- **`eventType`**: `WITHDRAW_PULL`
-- **`data` 请求字段**：
-  ```json
-  { "lastId": 1000, "limit": 50 }
-  ```
-  热钱包会自动查询本地 `withdraw` 表中当前公链已入库的最大 `biz_id` 作为 `lastId`，上游只需返回审核通过、归属该 `chain` 且 `id > lastId` 的提现单列表。
-- **响应格式**：
-  ```json
-  {
-    "code": 0,
-    "message": "success",
-    "data": [
-      {
-        "id": 1001,
-        "chainType": "ETH",
-        "transactionType": 0,
-        "address": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
-        "realMoney": 0.45,
-        "contractAddress": "0"
-      }
-    ]
-  }
-  ```
-  *注：`transactionType` 为 `0` 代表主链原生币，`1` 代表合约代币（此时 `contractAddress` 需与 `coin` 表配置的合约地址一致）。*
-
-### 3.3 提现广播上链回推（`POST /hook/withdraw/push`）
-
-- **`eventType`**: `WITHDRAW_PUSH`
-- **`data` 字段**：
-  ```json
-  {
-    "address": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
-    "amount": 0.45,
-    "bizId": 1001,
-    "hash": "0x78a5c91fc9ee9352700300e830febbad17514a114e2047d88c123967c8d5a3ef",
-    "withdrawId": 2130381456424955905
-  }
-  ```
-- **成功响应**：`{"code": 0, "message": "success", "data": true}`（钱包侧收到后将提现状态从 `2 HASHED` 流转为 `3 PUSHED`）。
-
-### 3.4 提现撤销回调（`POST /hook/withdraw/cancel`）
-
-- **`eventType`**: `WITHDRAW_CANCEL`
-- **触发时机**：运维人员在管理后台将尚未上链（或余额不足挂起）的提现单状态置为 `4 (WAIT_CANCEL)` 时触发，用于通知上游业务系统解冻并退回用户余额。
-- **`data` 字段**：
-  ```json
-  {
-    "id": 1001,
-    "reason": "CANCELLED_BY_WALLET",
-    "withdrawId": 2130381456424955905
-  }
-  ```
-- **成功响应**：`{"code": 0, "message": "success", "data": true}`（钱包侧收到后将状态流转为 `5 CANCEL`）。
+### 4.1 充值到账通知：`POST /hook/deposit/arrive`
+- **什么时候调你**：链上有人往你分配出去的充值地址转了币，且达到了安全确认块数。
+- **`eventType`**：`DEPOSIT_ARRIVED`
+- **`data` 示例**：
+```json
+{
+  "depositId": 2130381458975092737,
+  "chainType": "ETH",
+  "symbol": "ETH",
+  "transactionType": 0,
+  "fromAddress": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+  "address": "0x3b5667402df2B857549669f15Ec720731d2ab7f8",
+  "amount": 1.25,
+  "contractAddress": "0",
+  "txid": "0xcf48b8da3c52be7f0c8f3baa7aae30e77546149677a9d3af4ffad7223e89d0d8",
+  "blockHeight": 21450101
+}
+```
+- **注意事项**：
+  1. `amount` 已经是人类可读的正常金额（如 `1.25` 个 ETH），无需再换算精度；
+  2. 请用 `(chainType, txid, address)` 做防重幂等！处理成功后返回 `{"code": 0, "message": "success", "data": true}`。
+  3. 如果你的接口临时报错或超时，钱包会自动阶梯重试最多 10 次；超过 10 次后可在管理后台【回调通知】页面一键点重推。
 
 ---
 
-## 4. 通过 Java Spring Bean SPI 自定义扩展
+### 4.2 提现单拉取：`POST /hook/withdraw/pull`
+- **什么时候调你**：每条链的热钱包定时来问你有没有审核通过的新提现单。
+- **`eventType`**：`WITHDRAW_PULL`
+- **钱包传给你的 `data`**：`{ "lastId": 1000, "limit": 50 }`（同时外层 `"chain": "ETH"` 指明当前来拉哪条链）。
+- **你返回的 JSON**：把你库里归属该 `chain`、审核已通过、且 `id > lastId` 的提现单按 `id` 升序返回：
+```json
+{
+  "code": 0,
+  "message": "success",
+  "data": [
+    {
+      "id": 1001,
+      "chainType": "ETH",
+      "transactionType": 0,
+      "address": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+      "realMoney": 0.45,
+      "contractAddress": "0"
+    }
+  ]
+}
+```
+  *(主链币 `transactionType=0, contractAddress="0"`；代币 `transactionType=1, contractAddress="代币合约地址"`)*
 
-如果你希望直接通过 RocketMQ、Kafka、gRPC 或本地事务对接，只需实现对应接口并声明为 Spring Bean，默认实现会自动退让：
+---
+
+### 4.3 提现已打款上链回传哈希：`POST /hook/withdraw/push`
+- **什么时候调你**：钱包完成离线冷签并成功广播上链拿到 `txHash` 后。
+- **`eventType`**：`WITHDRAW_PUSH`
+- **`data` 示例**：
+```json
+{
+  "bizId": 1001,
+  "withdrawId": 2130381456424955905,
+  "address": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+  "amount": 0.45,
+  "hash": "0x78a5c91fc9ee9352700300e830febbad17514a114e2047d88c123967c8d5a3ef"
+}
+```
+- **你返回**：`{"code": 0, "message": "success", "data": true}`。
+
+---
+
+### 4.4 提现人工撤销通知：`POST /hook/withdraw/cancel`
+- **什么时候调你**：当某笔提现还没有广播上链（比如热钱包余额不足挂起），管理员在钱包后台把它点成了“撤销”时，通知你给用户解冻退回余额。
+- **`eventType`**：`WITHDRAW_CANCEL`
+- **`data` 示例**：`{ "id": 1001, "withdrawId": 2130381456424955905, "reason": "CANCELLED_BY_WALLET" }`
+- **你返回**：`{"code": 0, "message": "success", "data": true}`。
+
+---
+
+## 5. Java Spring 进程内直连扩展（可选）
+
+如果你直接在 Java 里二开，写一个 `@Component` 实现 `DepositArrivalHook` 即可自动替代默认 HTTP Webhook：
 
 ```java
 @Component
@@ -177,7 +230,7 @@ public class CustomDepositArrivalHook implements DepositArrivalHook {
     public Notify buildDepositNotify(Deposit deposit, Chain chain) {
         Notify notify = new Notify();
         notify.setChainType(chain.name());
-        notify.setUrl("mq://deposit-topic");
+        notify.setUrl("mq://internal-deposit-topic");
         notify.setParams(JSONObject.toJSONString(deposit));
         notify.setApplicationType("application/json");
         notify.setStatus(0);
@@ -188,8 +241,8 @@ public class CustomDepositArrivalHook implements DepositArrivalHook {
 
     @Override
     public HookDeliveryResult deliver(Notify notify) {
-        // 自定义发送到内部消息队列或 RPC 服务
-        return HookDeliveryResult.ok("SENT_TO_INTERNAL_MQ");
+        // 在这里直接发你内部的 MQ 或调 RPC
+        return HookDeliveryResult.ok("SENT_OK");
     }
 }
 ```

@@ -15,7 +15,7 @@ import lombok.ToString;
 @AllArgsConstructor
 public class SolRaw {
 
-    /** 签名发起方公开 Base58 地址（冷库 Keystore V3 内部派生签名） */
+    /** 签名发起方公开 Base58 地址（冷钱包 Keystore V3 内部派生签名） */
     private String fromAddress;
     private String toAddress;
     /** 最小单位金额（SOL 为 lamports；SPL Token 为 raw amount） */

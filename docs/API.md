@@ -27,7 +27,7 @@
 | **④ 提币打款成功了** | **热钱包** ➔ 调 **你的业务** | `POST {你的域名}/hook/withdraw/push` | 交易广播上链拿到 `txHash` 后，热钱包主动回调告诉你“单号 `1001` 已经打出去了，链上哈希是 `0x...`”，你把订单改成“已完成”。 |
 
 > **那用户充值地址里的钱散落在几千个地址里怎么办？**
-> 你完全不用管！钱包内置了**自动归集**任务：只要某个充值地址里的余额达到你在后台设定的“最小归集金额”（比如 `10 USDT`），钱包会自动判断它够不够手续费——不够就先从热钱包打一点点主链币过去当路费，然后自动把钱全部汇总到你的总归集冷地址。
+> 你完全不用管！钱包内置了**自动归集**任务：只要某个充值地址里的余额达到你在后台设定的“最小归集金额”（比如 `10 USDT`），钱包会自动判断它够不够手续费——不够就先从热钱包打一点点主链币过去当路费，然后自动把钱全部汇总到你的冷钱包归集地址。
 
 ---
 
@@ -362,7 +362,7 @@ curl -X POST http://127.0.0.1:8099/cold/vault/shamir/unlock-share \
 ### 5.3 模式一（`POLICY_QUORUM`）审批员注册与提现审批接口
 
 ```bash
-# 1. 注册风控审批员（如果不传公钥 ed25519PubKeyHex，冷钱包会贴心帮他生成一对，私钥 privateKeyHexOnce 只展示这一次给审批员自己存好，冷库只留公钥！）
+# 1. 注册风控审批员（如果不传公钥 ed25519PubKeyHex，冷钱包会贴心帮他生成一对，私钥 privateKeyHexOnce 只展示这一次给审批员自己存好，冷钱包只留公钥！）
 curl -X POST http://127.0.0.1:8099/cold/multisig/approvers \
   -H "Content-Type: application/json" \
   -H "X-Cold-Admin-Token: 你的管理员令牌" \
@@ -440,8 +440,8 @@ curl -X POST http://127.0.0.1:8099/cold/multisig/mpc/shard-state \
 | **分户余额账本** | `GET /wallet/account/list` | 查看当前哪些用户的充值地址里还有没归集走的余额，支持一键导出 Excel 对账表。 |
 | **充值入账记录** | `GET /wallet/deposit/list` | 查每一笔链上充值的交易哈希、金额、区块高度以及有没有被归集走。 |
 | **提现状态监控** | `GET / PUT /wallet/withdraw` | 查看提现单走到哪一步了（`0` 待处理 ➔ `1` 上链中 ➔ `2` 已上链 ➔ `3` 已通知上游 ➔ `6` 热钱包余额不足）；可把卡住的异常单改为 `4` 触发撤销退钱。 |
-| **自动归集记录** | `GET /wallet/collect/list` | 查看系统自动把零散充值地址里的钱汇总到总冷库地址的每一笔交易哈希。 |
+| **自动归集记录** | `GET /wallet/collect/list` | 查看系统自动把零散充值地址里的钱汇总到冷钱包归集地址的每一笔交易哈希。 |
 | **手续费垫付记录** | `GET /wallet/transfer/list` | 查看热钱包为了归集代币（如 USDT），自动给哪几个充值地址打过多少 `ETH` 或 `TRX` 当路费。 |
 | **账户账变流水** | `GET /wallet/transaction/list` | 每一笔“充值加钱”和“归集扣钱”的会计明细流水，确保一分钱都不差。 |
 | **回调通知重推** | `GET / PUT /wallet/notify` | 如果你的业务服务器刚才重启导致没收到充值回调，可以在这里把通知状态改回 `0`，钱包马上重新推给你！ |
-| **多签治理代理** | `/wallet/multisig/*` | 后台内置的冷库多签治理代理接口（`/config`、`/proposals`、`/proposals/{id}/approve`、`/onchain/account`、`/mpc/status`）。 |
+| **多签治理代理** | `/wallet/multisig/*` | 后台内置的冷钱包多签治理代理接口（`/config`、`/proposals`、`/proposals/{id}/approve`、`/onchain/account`、`/mpc/status`）。 |

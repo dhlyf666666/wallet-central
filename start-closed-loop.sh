@@ -59,7 +59,7 @@ for i in $(seq 1 30); do
   sleep 1
 done
 
-echo "[2/3] 从冷库读取确定性派生的 ETH 热钱包公开地址 (m/44'/60'/1'/0/0，私钥永不出冷库)..."
+echo "[2/3] 从冷钱包读取确定性派生的 ETH 热钱包公开地址 (m/44'/60'/1'/0/0，私钥永不出冷钱包)..."
 export ETH_HOT_WALLET_ADDRESS
 ETH_HOT_WALLET_ADDRESS=$(curl -sf http://127.0.0.1:8099/cold/address/hot-wallets | jq -r '.data.ETH')
 echo "  -> ETH 热钱包公开出金地址: ${ETH_HOT_WALLET_ADDRESS}"

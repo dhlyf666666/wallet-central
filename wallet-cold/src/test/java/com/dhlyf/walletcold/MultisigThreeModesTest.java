@@ -142,7 +142,7 @@ class MultisigThreeModesTest {
     @Test
     @SuppressWarnings("unchecked")
     void testShamirGf256VaultSplitAndQuorumUnlock() {
-        // 1. 将冷库主口令拆分为 3-of-5 GF(2^8) Shamir 分片并立即锁定金库
+        // 1. 将冷钱包主口令拆分为 3-of-5 GF(2^8) Shamir 分片并立即锁定金库
         ColdMultisigController.ShamirSplitReq splitReq = new ColdMultisigController.ShamirSplitReq();
         splitReq.setPassphrase(TEST_PASSPHRASE);
         splitReq.setThreshold(3);
@@ -409,7 +409,7 @@ class MultisigThreeModesTest {
 
     @Test
     void testDynamicPerChainHeterogeneousModeRouting() throws Exception {
-        // 同一台冷库同时按公链启用 4 种不同策略：
+        // 同一台冷钱包同时按公链启用 4 种不同策略：
         // Global = SINGLE (BNB 走单签), ETH = TSS_MPC, APT = ONCHAIN_MULTISIG, TON = POLICY_QUORUM
         updateMode(SigningCustodyMode.SINGLE, Map.of(
                 "ETH", "TSS_MPC",

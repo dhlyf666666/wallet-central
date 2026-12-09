@@ -25,10 +25,10 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 模式一（POLICY_QUORUM）：全 18 链通用 M-of-N 离线审批员密码学协签策略引擎：
- * 1. 每名风控审批员拥有各自独立的 Ed25519 密钥对，冷库仅保存审批员公钥；
- * 2. 热钱包发起签名请求时，冷库根据 (chain, fromAddress, canonicalUnsignedPayload) 生成确定性 proposalId；
- * 3. 未凑齐 M 名不同审批员对 proposalId 的有效 Ed25519 数字签名时，冷库拦截签名并返回待审批提案；
- * 4. 凑齐 M-of-N 密码学签名后，冷库放行单次链上签名并将该提案标记为 EXECUTED（防重复放行）。
+ * 1. 每名风控审批员拥有各自独立的 Ed25519 密钥对，冷钱包仅保存审批员公钥；
+ * 2. 热钱包发起签名请求时，冷钱包根据 (chain, fromAddress, canonicalUnsignedPayload) 生成确定性 proposalId；
+ * 3. 未凑齐 M 名不同审批员对 proposalId 的有效 Ed25519 数字签名时，冷钱包拦截签名并返回待审批提案；
+ * 4. 凑齐 M-of-N 密码学签名后，冷钱包放行单次链上签名并将该提案标记为 EXECUTED（防重复放行）。
  */
 @Component
 @Slf4j
@@ -81,7 +81,7 @@ public class PolicyQuorumEngine {
     }
 
     /**
-     * 辅助生成新的审批员 Ed25519 密钥对（私钥仅一次性返回给对应审批员硬件/本地保存，冷库仅注册公钥）。
+     * 辅助生成新的审批员 Ed25519 密钥对（私钥仅一次性返回给对应审批员硬件/本地保存，冷钱包仅注册公钥）。
      */
     public Map<String, String> generateAndRegisterApproverKeypair(String approverId) {
         byte[] seed = new byte[32];

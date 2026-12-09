@@ -17,7 +17,7 @@ import java.math.BigInteger;
 @AllArgsConstructor
 public class EvmRaw {
 
-    /** 签名发起方公开地址（冷库根据该地址在 Keystore V3 内定位 HD 派生路径，私钥永不跨网传输） */
+    /** 签名发起方公开地址（冷钱包根据该地址在 Keystore V3 内定位 HD 派生路径，私钥永不跨网传输） */
     private String fromAddress;
     private String toAddress;
     private String contractAddress;

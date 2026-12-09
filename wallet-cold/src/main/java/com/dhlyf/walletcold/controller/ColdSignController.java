@@ -186,14 +186,14 @@ public class ColdSignController {
 
     private boolean isAdminAuthorized(String providedToken) {
         if (!StringUtils.hasText(coldAdminToken) || !StringUtils.hasText(providedToken)) {
-            log.warn("[COLD_SECURITY] 拒绝未授权的冷库金库管理请求");
+            log.warn("[COLD_SECURITY] 拒绝未授权的冷钱包金库管理请求");
             return false;
         }
         boolean ok = MessageDigest.isEqual(
                 coldAdminToken.trim().getBytes(StandardCharsets.UTF_8),
                 providedToken.trim().getBytes(StandardCharsets.UTF_8));
         if (!ok) {
-            log.warn("[COLD_SECURITY] 拒绝无效管理员令牌的冷库金库管理请求");
+            log.warn("[COLD_SECURITY] 拒绝无效管理员令牌的冷钱包金库管理请求");
         }
         return ok;
     }

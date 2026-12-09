@@ -13,7 +13,7 @@ import java.util.Set;
 
 /**
  * 有限域 GF(2^8) (不可约多项式 x^8 + x^4 + x^3 + x + 1, 0x11B) Shamir's Secret Sharing (SSS) 门限秘密分片算法：
- * 用于将冷库主口令或 512-bit 主种子拆分为 N 份独立保管人分片，任意 M 份可在内存中经拉格朗日插值无损还原，少于 M 份信息熵零泄露。
+ * 用于将冷钱包主口令或 512-bit 主种子拆分为 N 份独立保管人分片，任意 M 份可在内存中经拉格朗日插值无损还原，少于 M 份信息熵零泄露。
  * 分片编码格式：SSS1-{M}-{N}-{X}-{HEX_PAYLOAD}-{4B_SHA256_CHECKSUM}
  */
 public final class ShamirSecretSharing {

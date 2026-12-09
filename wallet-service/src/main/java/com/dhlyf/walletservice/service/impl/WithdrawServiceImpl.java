@@ -209,7 +209,7 @@ public class WithdrawServiceImpl extends ServiceImpl<WithdrawMapper, Withdraw> i
                                     .set(Withdraw::getStatus, WithdrawStatus.SAVED.getValue());
                             update(release);
                         });
-                        log.info("提现ID：{} 等待冷库 M-of-N 多签审批放行（未广播上链，已保持 SAVED 队列等待仲裁完成）: {}",
+                        log.info("提现ID：{} 等待冷钱包 M-of-N 多签审批放行（未广播上链，已保持 SAVED 队列等待仲裁完成）: {}",
                                 withdraw.getId(), errMsg);
                     } else {
                         log.error("提现ID：{} 上链执行异常（状态保留 PENDING 待人工核验防双花）", withdraw.getId(), e);

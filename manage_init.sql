@@ -34,7 +34,7 @@ CREATE TABLE IF NOT EXISTS `account_transaction` (
 CREATE TABLE IF NOT EXISTS `address` (
     `id` bigint(20) NOT NULL AUTO_INCREMENT COMMENT 'id',
     `address` varchar(255) NOT NULL COMMENT '链上公开地址',
-    `hd_path` varchar(128) NOT NULL DEFAULT '' COMMENT 'BIP-44 / SLIP-0010 HD 派生路径标识（私钥永不入库，仅驻留冷库 Keystore V3）',
+    `hd_path` varchar(128) NOT NULL DEFAULT '' COMMENT 'BIP-44 / SLIP-0010 HD 派生路径标识（私钥永不入库，仅驻留冷钱包 Keystore V3）',
     `key_fingerprint` varchar(64) NOT NULL DEFAULT '' COMMENT '公钥 SHA-256 指纹',
     `chain_type` varchar(255) DEFAULT '' COMMENT '主链类型',
     `ref_wallet_id` bigint(20) DEFAULT NULL COMMENT '关联钱包ID',

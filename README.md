@@ -44,10 +44,10 @@ When building an exchange, crypto payment checkout, or Web3 app with deposits an
 
 | What Matters in Production | DIY Wallet Scripts | Commercial Custody SaaS | **Wallet Central (Open Source)** |
 | --- | :---: | :---: | :---: |
-| **What if the DB is leaked?** | Plaintext keys stolen -> funds gone | 3rd-party vendor | **Zero private keys in MySQL or hot servers — keys stay locked inside the internal cold vault** |
+| **What if the DB is leaked?** | Plaintext keys stolen -> funds gone | 3rd-party vendor | **Zero private keys in MySQL or hot wallets — keys stay locked inside the internal cold wallet** |
 | **Multi-Sig & MPC support?** | Rarely | Paid enterprise tier | **All 3 built in (M-of-N Policy Approval, On-Chain Native Multi-Sig, and `(t,n)` MPC), switchable by config** |
 | **Supported blockchains** | 1–2 EVM chains | Paid per chain | **18 Mainnets built in (ETH, BSC, TRON, BTC, Solana, Sui, Aptos, TON, XRP, L2s, etc.) — run only the chains you need** |
-| **Sweeping USDT without gas?** | Manual gas top-ups | Automated (paid) | **Fully automatic: detects missing gas, sends exact gas from the hot wallet, then sweeps tokens to cold storage** |
+| **Sweeping USDT without gas?** | Manual gas top-ups | Automated (paid) | **Fully automatic: detects missing gas, sends exact gas from the hot wallet, then sweeps tokens to your cold wallet** |
 | **Backend integration** | Tightly coupled | Proprietary SDKs | **Works with any language (Go / Node / Python / PHP / Java) via 4 simple JSON HTTP endpoints** |
 | **Local testing** | Needs heavy full nodes | Needs external API keys | **Built-in local simulated chain & webhook stub — test the full deposit/withdrawal loop in 5 minutes** |
 
@@ -58,9 +58,9 @@ When building an exchange, crypto payment checkout, or Web3 app with deposits an
 In plain terms, daily operations come down to **4 simple steps**:
 
 1. **Give a User a Deposit Address:** When a user clicks "Deposit", your backend calls `POST /cold/address/allocate` on `wallet-cold` (e.g., `{"chainType": "TRX"}`) and displays the returned address. Only the public address and HD index are saved in MySQL — **never a private key**.
-2. **Get Notified When Deposits Arrive:** Hot wallet workers watch the blockchain 24/7. Once a user transfer reaches the required block confirmations, the wallet credits the sub-account ledger and sends a signed `POST /hook/deposit/arrive` webhook to your backend so you can credit the user's balance.
-3. **Automatic Gas Top-Up & Treasury Sweeping:** Whenever a user deposit address accumulates more than your configured threshold (e.g., `10 USDT`), the wallet checks if that address has enough native gas (`ETH`/`TRX`). If not, the hot wallet automatically sends exact gas first, then sweeps the funds cleanly into your master cold wallet address.
-4. **Automated Cold-Signed Withdrawals:** Hot workers periodically pull approved payout orders from your backend (`POST /hook/withdraw/pull`), send the **unsigned transaction** to the internal `wallet-cold` enclave for signing (enforcing multi-sig if enabled), broadcast the signed transaction on-chain, and push the resulting `txHash` back to you (`POST /hook/withdraw/push`).
+2. **Get Notified When Deposits Arrive:** Hot wallets watch the blockchain 24/7. Once a user transfer reaches the required block confirmations, the wallet credits the sub-account ledger and sends a signed `POST /hook/deposit/arrive` webhook to your backend so you can credit the user's balance.
+3. **Automatic Gas Top-Up & Cold Wallet Sweeping:** Whenever a user deposit address accumulates more than your configured threshold (e.g., `10 USDT`), the system checks if that address has enough native gas (`ETH`/`TRX`). If not, the hot wallet automatically sends exact gas first, then sweeps the funds cleanly into your cold wallet collection address.
+4. **Automated Cold-Signed Withdrawals:** Hot wallets periodically pull approved payout orders from your backend (`POST /hook/withdraw/pull`), send the **unsigned transaction** to the internal cold wallet (`wallet-cold`) for signing (enforcing multi-sig if enabled), broadcast the signed transaction on-chain, and push the resulting `txHash` back to you (`POST /hook/withdraw/push`).
 
 ---
 
@@ -69,16 +69,16 @@ In plain terms, daily operations come down to **4 simple steps**:
 <table>
   <tr>
     <td width="50%" valign="top">
-      <h3>🔐 Zero Private Keys in DB + Keystore V3 Vault</h3>
+      <h3>🔐 Zero Private Keys in DB + Cold Wallet Keystore V3</h3>
       <ul>
-        <li><b>Database Breach Safe</b>: Neither MySQL nor any of the 18 internet-facing hot workers store private keys (not plaintext, and not encrypted keys).</li>
-        <li><b>One Vault for All 18 Chains</b>: <code>wallet-cold</code> seals a single HD seed with <code>PBKDF2-HMAC-SHA512</code> (210,000 iterations) + <code>AES-256-GCM</code>, derives keys in RAM only for milliseconds during signing, and supports splitting the master password across multiple partners via <b>Shamir Secret Sharing</b>.</li>
+        <li><b>Database Breach Safe</b>: Neither MySQL nor any of the 18 internet-facing hot wallets store private keys (not plaintext, and not encrypted keys).</li>
+        <li><b>One Cold Wallet for All 18 Chains</b>: <code>wallet-cold</code> seals a single HD seed with <code>PBKDF2-HMAC-SHA512</code> (210,000 iterations) + <code>AES-256-GCM</code>, derives keys in RAM only for milliseconds during signing, and supports splitting the master password across multiple partners via <b>Shamir Secret Sharing</b>.</li>
       </ul>
     </td>
     <td width="50%" valign="top">
       <h3>⚡ 18 Chains, Run Only What You Need</h3>
       <ul>
-        <li><b>One Independent App per Chain</b>: Need only TRON and Ethereum today? Just start <code>wallet-tron</code> and <code>wallet-eth</code>. RPC lag on one chain never slows down another.</li>
+        <li><b>One Independent Hot Wallet per Chain</b>: Need only TRON and Ethereum today? Just start <code>wallet-tron</code> and <code>wallet-eth</code>. RPC lag on one chain never slows down another.</li>
         <li><b>Add New Tokens Without Restarting</b>: Want to add a new ERC-20, TRC-20, or SPL token? Just enter its contract address and decimals in the web console — live immediately.</li>
       </ul>
     </td>
@@ -107,9 +107,9 @@ Choose one global mode (`cold.multisig.mode`) or **mix different modes per block
 
 | Mode Value | Plain-English Explanation | Extra On-Chain Gas? | Best Use Case |
 | --- | --- | :---: | --- |
-| **`SINGLE`** *(default)* | **Automated 1-of-1 Signing:** Cold vault verifies the hot wallet's RSA envelope and signs immediately. | None | Fast, automated daily hot-wallet payouts |
-| **`POLICY_QUORUM`** | **Bank-Vault Dual-Officer Approval:** Cold vault holds the payout and creates a pending proposal. At least **M-of-N risk officers** must sign off with their own `Ed25519` keys before the vault signs the transaction. Works on all 18 chains! | **None** | Unified multi-person risk approval across all 18 chains |
-| **`ONCHAIN_MULTISIG`** | **Public On-Chain Joint Account:** Uses each blockchain's native multi-sig (Ethereum **Safe** contract, **TRON** account permission multi-sig, **Bitcoin `3...` P2SH** multi-sig, **Sui / Aptos / XRP** native multi-sig). Visible on block explorers. | Standard chain fee | Corporate treasuries requiring public on-chain multi-sig |
+| **`SINGLE`** *(default)* | **Automated 1-of-1 Signing:** Cold wallet verifies the hot wallet's RSA envelope and signs immediately. | None | Fast, automated daily hot-wallet payouts |
+| **`POLICY_QUORUM`** | **Dual-Officer Approval:** Cold wallet holds the payout and creates a pending proposal. At least **M-of-N risk officers** must sign off with their own `Ed25519` keys before the cold wallet signs the transaction. Works on all 18 chains! | **None** | Unified multi-person risk approval across all 18 chains |
+| **`ONCHAIN_MULTISIG`** | **Public On-Chain Joint Account:** Uses each blockchain's native multi-sig (Ethereum **Safe** contract, **TRON** account permission multi-sig, **Bitcoin `3...` P2SH** multi-sig, **Sui / Aptos / XRP** native multi-sig). Visible on block explorers. | Standard chain fee | Corporate funds requiring public on-chain multi-sig |
 | **`TSS_MPC`** | **MPC Split-Key Threshold Signing:** Splits the key into `N` separate encrypted shard files. Any `M` shards compute partial signatures that combine into a normal signature — **the full private key is never reconstructed, not even in RAM**. | **None** | Institutional custody wanting zero single-point key exposure and zero extra gas |
 
 **Example configuration in `wallet-cold` (`application.properties` or startup args):**
@@ -161,7 +161,7 @@ Comes with a complete web management console (**[wallet-central-admin](https://g
 
 | Repository | What It Does | Tech Stack |
 | --- | --- | --- |
-| **[wallet-central](https://github.com/dhlyf666666/wallet-central)** *(Current)* | **Core Wallet Engine**: Internal cold signing vault (`wallet-cold`) + 18 blockchain hot workers + webhook integration layer | Java 21 · Spring Boot 3.3 · MyBatis-Plus · Kafka · Redis · Web3j · Trident · BouncyCastle |
+| **[wallet-central](https://github.com/dhlyf666666/wallet-central)** *(Current)* | **Core Wallet Engine**: Internal cold wallet (`wallet-cold`) + 18 blockchain hot wallets + webhook integration layer | Java 21 · Spring Boot 3.3 · MyBatis-Plus · Kafka · Redis · Web3j · Trident · BouncyCastle |
 | **[wallet-central-admin](https://github.com/dhlyf666666/wallet-central-admin)** | **Admin Backend API**: Powers ledger queries, token config, payout intervention, multi-sig governance & RBAC permissions | Java 17 (8+ compatible) · Spring Boot 2.5 · Spring Security · MyBatis · Druid · Redis |
 | **[wallet-central-admin-vue](https://github.com/dhlyf666666/wallet-central-admin-vue)** | **Web Console Frontend**: Visual dashboard for finance, risk, and ops teams | Vue 2.6 · Element UI 2.15 · Vuex · Axios |
 
@@ -203,7 +203,7 @@ flowchart TB
     subgraph HotCluster["Hot Wallet Zone (Zero Private Keys · Block Scanning & Broadcast Only)"]
         HOOK["Business Webhooks / Java SPI"]
         CORE["Clearing Core (Crediting · Payout Scheduling · Gas Top-Up & Auto-Sweeping)"]
-        WORKERS["18 Independent Chain Workers (Start Only the Chains You Use)"]
+        WORKERS["18 Independent Hot Wallets (Start Only the Chains You Use)"]
     end
 
     subgraph Middleware["Infrastructure"]
@@ -212,8 +212,8 @@ flowchart TB
         MYSQL[("MySQL Ledger (Zero Keys)")]
     end
 
-    subgraph ColdZone["Internal Cold Vault Zone (No Public Internet · Hot-Wallet Allowlist Only)"]
-        VAULT["Keystore V3 Encrypted Vault + Shamir Split Unlock"]
+    subgraph ColdZone["Internal Cold Wallet Zone (No Public Internet · Hot-Wallet Allowlist Only)"]
+        VAULT["Cold Wallet Keystore V3 + Shamir Split Unlock"]
         SIGNER["18-Chain Offline Signer (Single / Policy Quorum / On-Chain MultiSig / MPC)"]
     end
 
@@ -305,8 +305,8 @@ See **[📘 Full API & Integration Guide (`docs/API.md`)](./docs/API.md)** for c
 
 | Document | What's Inside |
 | --- | --- |
-| **[📘 docs/API.md](./docs/API.md)** | **Full API Reference**: Address allocation, deposit/withdrawal webhooks, cold vault init/unlock/lock, Shamir split unlock, 3-mode multi-sig APIs & admin endpoints |
-| **[🚀 docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md)** | **Step-by-Step Deployment Guide**: Docker setup, one-click secret generator script, cold/hot startup, 18-chain RPC checklist, Nginx console config & troubleshooting FAQ |
+| **[📘 docs/API.md](./docs/API.md)** | **Full API Reference**: Address allocation, deposit/withdrawal webhooks, cold wallet init/unlock/lock, Shamir split unlock, 3-mode multi-sig APIs & admin endpoints |
+| **[🚀 docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md)** | **Step-by-Step Deployment Guide**: Docker setup, one-click secret generator script, cold/hot wallet startup, 18-chain RPC checklist, Nginx console config & troubleshooting FAQ |
 | **[🔌 docs/HOOK_SPI.md](./docs/HOOK_SPI.md)** | **Webhook Integration Guide**: Payload specs + copy-paste **Node.js, Go, Python, and Java** signature verification code |
 | **[🏗️ docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)** | **Architecture & Database Dictionary**: Plain-language security model, flowcharts, and all 9 MySQL financial tables explained |
 | **[🛡️ SECURITY.md](./SECURITY.md)** | **Production Security Checklist**: Pre-launch hardening baseline & private vulnerability reporting |
@@ -315,7 +315,7 @@ See **[📘 Full API & Integration Guide (`docs/API.md`)](./docs/API.md)** for c
 
 ## Roadmap
 
-- [x] Dual RSA-2048 transport encryption + Keystore V3 cold vault (100% zero private keys in DB & hot nodes)
+- [x] Dual RSA-2048 transport encryption + Keystore V3 cold wallet (100% zero private keys in DB & hot wallets)
 - [x] Language-agnostic `HMAC-SHA256` signed HTTP Webhooks & Java SPI hooks
 - [x] 18-chain address derivation, offline signing, block scanning, payout FSM & automated gas-sponsored sweeping
 - [x] Visual RBAC operations & financial auditing console (9 core modules)

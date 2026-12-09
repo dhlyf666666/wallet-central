@@ -85,11 +85,11 @@ sequenceDiagram
 ### 3.3 零散充值地址里的钱是怎么自动归集（含自动打 Gas）的？
 
 1. 热钱包定时扫描 `account` 分户余额表，找出**余额 ≥ 该币种设定的最小归集金额（`min_collect_amount`）**的充值地址。
-2. **如果是主链币（比如 ETH、TRX、SOL）**：直接算好当前链上手续费 `fee`，把 `余额 - fee` 干干净净全部转到你的总归集冷地址 `wallet.collectAddress`，分户账面清零。
+2. **如果是主链币（比如 ETH、TRX、SOL）**：直接算好当前链上手续费 `fee`，把 `余额 - fee` 干干净净全部转到你的冷钱包归集地址 `wallet.collectAddress`，分户账面清零。
 3. **如果是代币（比如 USDT-ERC20、USDT-TRC20）**：
    - 先看这个充值地址上有没有足够的主链币（ETH / TRX）付路费；
    - **如果没路费**：热钱包自动先给它打一笔精准的 Gas 过去，并在 `fee_transfer` 表记一笔账；
-   - **等下个周期路费到账了**：立刻把里面的 USDT 全额归集到你的总冷库地址！
+   - **等下个周期路费到账了**：立刻把里面的 USDT 全额归集到你的冷钱包归集地址！
 
 ---
 
@@ -98,7 +98,7 @@ sequenceDiagram
 | 表名 | 大白话用途 | 核心字段说明 |
 | --- | --- | --- |
 | **`coin`** | **支持哪些币种与代币合约** | `chain_type`（哪条链）、`type`（`main` 主链币 / `token` 代币）、`address`（代币合约地址，主链币填 `"0"`）、`coin_decimals`（精度位数）、`min_collect_amount`（满多少自动归集） |
-| **`address`** | **分配给用户的充值地址池** | `chain_type`、`address`（公开收款地址）、`hd_path`（冷库派生路径）、`key_fingerprint`（公钥指纹，**全表零私钥**） |
+| **`address`** | **分配给用户的充值地址池** | `chain_type`、`address`（公开收款地址）、`hd_path`（冷钱包派生路径）、`key_fingerprint`（公钥指纹，**全表零私钥**） |
 | **`account`** | **每个充值地址当前的余额** | `coin_id`、`coin_name`、`address`、`balance`（当前还没归集走的账面余额，带数据库行锁保护） |
 | **`account_transaction`** | **余额变动会计流水** | 每笔 `deposit`（充值加钱）和 `collect`（归集扣钱）都会在这里留下一条不可篡改的账变记录 |
 | **`deposit`** | **链上充值入账记录** | `hash`（链上交易哈希，防重唯一索引）、`from_address`、`to_address`、`amount`、`block_number`、`is_collect`（`0` 未归集 / `1` 已归集） |

@@ -95,7 +95,7 @@ public class ColdKeyVault {
                 Arrays.fill(pass, '\0');
             }
         } else {
-            log.info("[COLD_KEYSTORE_V3] 冷库启动处于 SEALED 密封锁定态 (keystoreExists={})，等待管理员口令解锁",
+            log.info("[COLD_KEYSTORE_V3] 冷钱包启动处于 SEALED 密封锁定态 (keystoreExists={})，等待管理员口令解锁",
                     Files.exists(path));
         }
     }
@@ -122,7 +122,7 @@ public class ColdKeyVault {
             addressToHdPath.clear();
             hotAddressByChain.clear();
             nextDepositIndexByChain.clear();
-            log.info("[COLD_KEYSTORE_V3] 冷库内存主种子与会话密钥已彻底清零并进入 SEALED 锁定态");
+            log.info("[COLD_KEYSTORE_V3] 冷钱包内存主种子与会话密钥已彻底清零并进入 SEALED 锁定态");
         }
     }
 
@@ -284,7 +284,7 @@ public class ColdKeyVault {
     }
 
     /**
-     * 安全导入外部已有私钥（仅限冷库管理员接口调用，立即密封进 Keystore V3 并擦除入参字节）。
+     * 安全导入外部已有私钥（仅限冷钱包管理员接口调用，立即密封进 Keystore V3 并擦除入参字节）。
      */
     public HdWalletDeriver.DerivedAddressMeta importExternalKey(Chain chain, String plainHexKey, boolean setAsHotWallet) {
         if (!StringUtils.hasText(plainHexKey)) {
@@ -314,7 +314,7 @@ public class ColdKeyVault {
     }
 
     /**
-     * 瞬态内存签名：根据 (chain, fromAddress) 在冷库内部即时派生/解封 32 字节私钥，执行签名回调后立即在 finally 中清零！
+     * 瞬态内存签名：根据 (chain, fromAddress) 在冷钱包内部即时派生/解封 32 字节私钥，执行签名回调后立即在 finally 中清零！
      */
     public <R> R withSigningKey(Chain chain, String fromAddress, Function<byte[], R> signerCallback) {
         if (!StringUtils.hasText(fromAddress)) {
@@ -348,7 +348,7 @@ public class ColdKeyVault {
     }
 
     /**
-     * 为链上原生多签（ONCHAIN_MULTISIG）在冷库内存中瞬态派生 N 个独立共签人（Cosigner）子私钥，执行回调后在 finally 中全部清零。
+     * 为链上原生多签（ONCHAIN_MULTISIG）在冷钱包内存中瞬态派生 N 个独立共签人（Cosigner）子私钥，执行回调后在 finally 中全部清零。
      * 派生路径：account = 2（多签专用隔离账户空间），m/44'/{coinType}'/2'/0/{cosignerIdx} 或 m/44'/{coinType}'/2'/{cosignerIdx}'
      */
     public <R> R withCosignerKeys(Chain chain, int totalCosignersN,

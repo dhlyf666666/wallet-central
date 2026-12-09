@@ -3,7 +3,7 @@ set -euo pipefail
 
 COLD_URL="http://127.0.0.1:8099"
 
-echo "=== [Step 1] 调用冷库 Keystore V3 按 BIP-44/SLIP-0010 派生 ETH 充值地址（数据库 100% 零私钥） ==="
+echo "=== [Step 1] 调用冷钱包 Keystore V3 按 BIP-44/SLIP-0010 派生 ETH 充值地址（数据库 100% 零私钥） ==="
 ALLOC_RESP=$(curl -sf -X POST "${COLD_URL}/cold/address/allocate" \
   -H "Content-Type: application/json" \
   -d '{"chainType":"ETH"}')

@@ -178,7 +178,7 @@ export ETH_HOT_WALLET_ADDRESS="0x你的ETH热钱包公开地址"
 nohup java -jar wallet-eth/target/eth-wallet.jar \
   --eth.rpcAddress="https://eth-mainnet.g.alchemy.com/v2/你的API_KEY" \
   --cool.wallet.url="http://127.0.0.1:8099" \
-  --wallet.collectAddress="0x你的冷金库总归集收款地址" \
+  --wallet.collectAddress="0x你的冷钱包归集收款地址" \
   --wallet.confirm-blocks=12 \
   --wallet.hook.base-url="http://你的业务系统地址:9000" \
   > eth.log 2>&1 &
@@ -303,4 +303,4 @@ cold.multisig.total-signers=3
 3. **问：用户在链上转了 USDT（ERC-20 或 TRC-20），为什么没入账？**
    - **答**：去管理后台 **【币种配置】** 页面看一眼：你有没有把这条链的 USDT 合约地址（比如波场 `TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t`，类型选 `token`，精度填 `6`）加进去？只有加进币种表的代币合约，扫链程序才会认并入账。
 4. **问：用户充值地址里只有 100 USDT，没有一分钱 ETH 或 TRX，系统怎么把它归集走？**
-   - **答**：全自动处理！只要你在热钱包地址里放了少量 `ETH` / `TRX` 备付金，归集程序发现该充值地址有 `100 USDT` 但缺路费时，会自动先从热钱包打一笔精准的 Gas 过去（记录在【手续费转账】表里），下个周期 Gas 到账后立刻把 `100 USDT` 归集到你的总冷库地址。
+   - **答**：全自动处理！只要你在热钱包地址里放了少量 `ETH` / `TRX` 备付金，归集程序发现该充值地址有 `100 USDT` 但缺路费时，会自动先从热钱包打一笔精准的 Gas 过去（记录在【手续费转账】表里），下个周期 Gas 到账后立刻把 `100 USDT` 归集到你的冷钱包归集地址。

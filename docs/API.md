@@ -337,7 +337,7 @@ curl -X PUT http://127.0.0.1:8099/cold/multisig/config \
 不想让某一个运维单独知道冷钱包主密码？可以把主密码拆成比如 **3 份（`SSS1-...`），3 个合伙人每人拿 1 份**。任何人单独拿 1 份完全没用；重启机器时，只要任意 **2 个人**各自调用一次提交接口，冷钱包自动在内存里开锁并立刻销毁分片！
 
 ```bash
-# 1. 初始化保险箱并把密码拆成 2-of-3 共 3 份分片，拆完立刻锁上金库
+# 1. 初始化保险箱并把密码拆成 2-of-3 共 3 份分片，拆完立刻锁上冷钱包
 curl -X POST http://127.0.0.1:8099/cold/vault/shamir/split \
   -H "Content-Type: application/json" \
   -H "X-Cold-Admin-Token: 你的管理员令牌" \

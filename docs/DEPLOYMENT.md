@@ -165,7 +165,7 @@ curl -s http://127.0.0.1:8099/cold/address/hot-wallets | jq .
 1. **区块链节点 RPC 地址**（比如 Infura / Alchemy / QuickNode / TronGrid 或你自己搭的节点）
 2. **冷钱包内网地址**（`http://冷钱包内网IP:8099`）
 3. **这条链的热钱包公开地址**（上一步 `hot-wallets` 查出来的地址，往里面转一点币用来给用户提现和垫付归集手续费）
-4. **你的总归集收款地址**（`wallet.collectAddress`，推荐填你在硬件冷钱包里的总金库地址，用户充值地址里的钱会自动汇总到这里）
+4. **你的总归集收款地址**（`wallet.collectAddress`，推荐填你的冷钱包归集收款地址，用户充值地址里的钱会自动汇总到这里）
 
 ### 示例：启动以太坊热钱包 `wallet-eth`（接真实主网节点）
 

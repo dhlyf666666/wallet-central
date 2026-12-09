@@ -86,7 +86,7 @@
     <!-- Cold Vault Box -->
     <rect x="22" y="146" width="231" height="58" rx="10" fill="#06281E" fill-opacity="0.7" stroke="#34D399" stroke-opacity="0.7" stroke-width="1.2"/>
     <circle cx="42" cy="175" r="5" fill="#34D399"/>
-    <text x="56" y="171" fill="#ECFDF5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC',sans-serif" font-size="13" font-weight="700">Cold Enclave (离线签名隔离区)</text>
+    <text x="56" y="171" fill="#ECFDF5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC',sans-serif" font-size="13" font-weight="700">Cold Wallet (冷钱包离线签名)</text>
     <text x="56" y="189" fill="#6EE7B7" font-family="ui-monospace,SFMono-Regular,Consolas,monospace" font-size="11">In-Memory AES-256 Key Vault</text>
   </g>
 

@@ -51,7 +51,7 @@
       <text x="84" y="23">币种</text>
       <text x="156" y="23">动作类型</text>
       <text x="284" y="23">来源充值分户 (From Deposit Addr)</text>
-      <text x="514" y="23">冷钱包归集库地址 (To Cold Treasury)</text>
+      <text x="514" y="23">冷钱包归集地址 (To Cold Wallet)</text>
       <text x="742" y="23">归集净额</text>
       <text x="868" y="23">链上哈希</text>
     </g>

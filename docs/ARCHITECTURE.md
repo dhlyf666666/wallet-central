@@ -103,6 +103,6 @@ sequenceDiagram
 | **`account_transaction`** | **余额变动会计流水** | 每笔 `deposit`（充值加钱）和 `collect`（归集扣钱）都会在这里留下一条不可篡改的账变记录 |
 | **`deposit`** | **链上充值入账记录** | `hash`（链上交易哈希，防重唯一索引）、`from_address`、`to_address`、`amount`、`block_number`、`is_collect`（`0` 未归集 / `1` 已归集） |
 | **`withdraw`** | **提现打款状态表** | `biz_id`（你业务系统的提现单号）、`address`、`amount`、`hash`、`status`（`0` 待处理, `1` 上链中, `2` 已上链, `3` 已回推给业务, `4` 待撤销, `5` 已撤销, `6` 热钱包余额不足） |
-| **`collect`** | **自动归集汇总记录** | `collect_from_address`（哪个用户充值地址）、`collect_to_address`（归集到了哪个总金库）、`collect_amount`、`collect_hash` |
+| **`collect`** | **自动归集汇总记录** | `collect_from_address`（哪个用户充值地址）、`collect_to_address`（归集到了哪个冷钱包地址）、`collect_amount`、`collect_hash` |
 | **`fee_transfer`** | **归集垫付 Gas 台账** | 热钱包给缺路费的代币充值地址打过多少主链币 Gas，每一笔 `txid` 和金额都在这里可查 |
 | **`notify`** | **发给业务系统的通知记录** | `url`、`params`（带签名的回调报文）、`status`（`0` 待发, `1` 成功, `2` 重试中, `3` 失败超 10 次暂停）、`error_count` |
